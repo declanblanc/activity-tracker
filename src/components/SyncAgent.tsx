@@ -16,9 +16,10 @@
  * A failure raises no error. This is an offline-first app, a failed sync is the normal state on a
  * train, and there is nothing for the owner to do about it. What it does raise is the offline
  * banner, once sync has stopped rather than blipped: the browser reports no network, or
- * `FAILURES_BEFORE_OFFLINE` passes in a row have failed. The banner says the app is working from
- * this device alone, which is true whatever the cause, and links to Settings, which shows the last
- * success and the reason for a wrong token.
+ * `FAILURES_BEFORE_OFFLINE` passes in a row have failed. Before that, any failure in the current run
+ * shows a "retrying" banner instead, so a blip is visible without claiming the app is offline. The
+ * offline banner says the app is working from this device alone, which is true whatever the cause.
+ * Both link to Settings, which shows the last success and the reason for a wrong token.
  *
  * Mounted in `App.tsx` rather than on Settings: sync that only runs while you look at it is not
  * sync.
@@ -40,7 +41,10 @@ const INTERVAL_MS = 5_000
  */
 const SETTLE_MS = 300
 
-/** About fifteen seconds at `INTERVAL_MS`: long enough that one dropped request is not "offline". */
+/**
+ * About fifteen seconds at `INTERVAL_MS`: long enough that one dropped request is not "offline".
+ * Failures short of it show the "retrying" banner.
+ */
 const FAILURES_BEFORE_OFFLINE = 3
 
 export default function SyncAgent() {
@@ -95,7 +99,14 @@ export default function SyncAgent() {
     }
 
     let settling: ReturnType<typeof setTimeout> | undefined
+    // `onLocalChange` also calls once on subscribe, which is not a change and would be a second
+    // pass right behind the mount sync: two failures at load, and the "retrying" banner skipped.
+    let subscribed = false
     const syncWhenSettled = () => {
+      if (!subscribed) {
+        subscribed = true
+        return
+      }
       clearTimeout(settling)
       settling = setTimeout(() => void sync(), SETTLE_MS)
     }
@@ -116,7 +127,9 @@ export default function SyncAgent() {
   }, [])
 
   // No token is sync turned off, not sync failing: a device kept local on purpose has no banner.
-  if (!syncing || (online && failures < FAILURES_BEFORE_OFFLINE)) return null
+  if (!syncing || (online && failures === 0)) return null
+
+  const offline = !online || failures >= FAILURES_BEFORE_OFFLINE
 
   return (
     <Link
@@ -125,7 +138,7 @@ export default function SyncAgent() {
       className="focus-ring block shrink-0 border-b border-line bg-surface px-4 py-1.5 text-center text-xs text-ink-soft"
       style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.375rem)' }}
     >
-      Offline mode · changes will sync later
+      {offline ? 'Offline mode · changes will sync later' : 'Failed to sync · retrying'}
     </Link>
   )
 }
