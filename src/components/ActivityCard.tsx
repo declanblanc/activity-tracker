@@ -1,4 +1,4 @@
-import { Pause, Play, Square } from 'lucide-react'
+import { Play, Square } from 'lucide-react'
 import {
   useCallback,
   useRef,
@@ -132,7 +132,7 @@ type Shared = {
 
 /**
  * The round control in a card's action slot — a habit's toggle for today (or Stop while a timer
- * runs), and a timer's Start/Pause. One class string because it is one control to the eye: a
+ * runs), and a timer's Start/Stop. One class string because it is one control to the eye: a
  * dashboard of mixed cards reads as one list when every card leads with the same circle in its
  * own colour. It also keeps a habit card's toggle and Stop, which swap places, the same size, so
  * the header does not move under the thumb that started the timer.
@@ -306,11 +306,10 @@ export function CountCard({
         // end. Nothing is lost: the day it is running on is already checked off by the time it
         // has tracked, so the toggle it replaces has nothing to say until the timer stops.
         running ? (
-          // Filled in the activity's own colour, like the ✓ it stands in for, rather than the
-          // raised surface a timer card's Stop has: that one sits beside a filled Pause to be the
-          // quieter of two, where this is the card's only control — and the tint it now sits on
-          // is close enough to `raised` that a ghost button had nothing left to read against.
-          // Filled is also honest here: the day *is* checked off while the timer runs.
+          // Filled in the activity's own colour, like the ✓ it stands in for and like a timer
+          // card's own running Stop: the tint it sits on is close enough to `raised` that a ghost
+          // button had nothing left to read against. Filled is also honest here: the day *is*
+          // checked off while the timer runs.
           <button
             type="button"
             onClick={onStop}
@@ -367,7 +366,7 @@ export function CountCard({
 }
 
 /**
- * A timed activity: start/pause and stop, over a live readout.
+ * A timed activity: one Start/Stop toggle, over a live readout.
  *
  * **No history grid.** A contribution square is on or off, so twenty minutes and six hours would
  * look identical; the history goes where magnitude survives — the stretch list in its own sheet,
@@ -375,9 +374,9 @@ export function CountCard({
  * the card apart at a glance in a list it shares with habit cards. The header carries the goal
  * line a habit card's does, so the two say the same thing about progress in the same place.
  *
- * The reading is the session and the day — see `TimerReadout`. The card says nothing about the
- * **block** (the run from Start to Stop that survives every pause); the block is still what the
- * Stop button ends, and so still what tells that button apart from Pause.
+ * **No Pause.** There was one, beside a separate Stop, and the two wrote the same record: a closed
+ * entry. All Pause kept was a device-local "block" spanning pauses that nothing went on to show,
+ * so the pair asked a question whose answer changed nothing.
  */
 export function DurationCard({
   thisWeek,
@@ -385,10 +384,8 @@ export function DurationCard({
   total,
   startedAt,
   todayTotal,
-  inBlock,
   compact = false,
   onStart,
-  onPause,
   onStop,
   ...shared
 }: Shared & {
@@ -400,12 +397,9 @@ export function DurationCard({
   startedAt?: number
   /** Time logged against this activity today, the running session included. */
   todayTotal: number
-  /** Whether a block is open at all — false once stopped, and before the first start. */
-  inBlock: boolean
   /** Tighter padding, a smaller identity dot and a one-line readout. */
   compact?: boolean
   onStart: () => void
-  onPause: () => void
   onStop: () => void
 }) {
   const { activity } = shared
@@ -418,50 +412,29 @@ export function DurationCard({
       compact={compact}
       summary={goalSummary(activity, thisWeek, streak, total)}
       action={
-        <div className="flex shrink-0 items-center gap-1.5">
-          {/* Stopping is rarer than pausing and it ends something, so it is the quieter of the
-              two and sits on the inside, away from the thumb's edge of the card. It is only
-              there while there is a block to end. */}
-          {inBlock && (
-            <button
-              type="button"
-              onClick={onStop}
-              aria-label={`Stop ${activity.name}`}
-              className={`${roundAction(compact)} grid place-items-center bg-raised text-ink hover:bg-raised-hover`}
-            >
-              <Square className="size-4" />
-            </button>
+        // The habit toggle's own language: a ring in the activity's colour at rest, filled while
+        // it runs, the way ✓ fills once a day is done.
+        <button
+          type="button"
+          onClick={running ? onStop : onStart}
+          aria-pressed={running}
+          aria-label={`${running ? 'Stop' : 'Start'} ${activity.name}`}
+          className={`${roundAction(compact)} grid place-items-center`}
+          style={{
+            backgroundColor: running ? activity.color : 'transparent',
+            boxShadow: running ? 'none' : `inset 0 0 0 2px ${activity.color}`,
+            color: running ? 'var(--color-slate-950)' : activity.color,
+          }}
+        >
+          {running ? (
+            <Square className="size-4 fill-current" />
+          ) : (
+            <Play className="size-4 translate-x-px fill-current" />
           )}
-
-          {/* The habit toggle's own language: a ring in the activity's colour at rest, filled
-              while it runs, the way ✓ fills once a day is done. */}
-          <button
-            type="button"
-            onClick={running ? onPause : onStart}
-            aria-pressed={running}
-            aria-label={`${running ? 'Pause' : inBlock ? 'Resume' : 'Start'} ${activity.name}`}
-            className={`${roundAction(compact)} grid place-items-center`}
-            style={{
-              backgroundColor: running ? activity.color : 'transparent',
-              boxShadow: running ? 'none' : `inset 0 0 0 2px ${activity.color}`,
-              color: running ? 'var(--color-slate-950)' : activity.color,
-            }}
-          >
-            {running ? (
-              <Pause className="size-4 fill-current" />
-            ) : (
-              <Play className="size-4 translate-x-px fill-current" />
-            )}
-          </button>
-        </div>
+        </button>
       }
     >
-      <TimerReadout
-        startedAt={startedAt}
-        todayTotal={todayTotal}
-        inBlock={inBlock}
-        compact={compact}
-      />
+      <TimerReadout startedAt={startedAt} todayTotal={todayTotal} compact={compact} />
     </CardShell>
   )
 }

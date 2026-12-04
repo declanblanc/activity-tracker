@@ -97,9 +97,8 @@ export function perActivityTotals(
 /**
  * One activity's tracked time from `from` up to `now`, ignoring every other activity.
  *
- * This is what a Tracker card counts: a run of stretches that began when the timer was
- * started and continues across any number of pauses, with no calendar period involved.
- * A stretch still running is counted up to `now`.
+ * No calendar period is involved: `from` is any instant, and a stretch still running is
+ * counted up to `now`.
  *
  * Summed rather than unioned, like every other per-activity total: one activity cannot
  * hold two open entries, and `saveEntry` folds any overlap a hand-edit introduces, so

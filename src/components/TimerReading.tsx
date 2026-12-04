@@ -7,13 +7,8 @@ import { useNow } from '../lib/useNow.ts'
  *
  * Two numbers answering the two questions a running timer is asked — "how long have I been at
  * this?" and "how much have I done today?" — and the second one alone when nothing is running.
- * Today's figure *includes* the running session, so the pair invites no arithmetic and pausing
+ * Today's figure *includes* the running session, so the pair invites no arithmetic and stopping
  * does not make it jump.
- *
- * Deliberately says nothing about the **block** — the run from Start to Stop that survives every
- * pause. The block is still what the Stop button ends, but the reading it used to carry paired a
- * total spanning days with the current session's start time, which read as an impossible elapsed
- * ("9:37:52 since 7:43 AM") the morning after a pause.
  *
  * A component for exactly one reason: it owns the once-a-second tick. Hoisting that to the
  * screen would re-render every card on the dashboard every second, most of them check-off cards
@@ -61,14 +56,11 @@ export function TimerReading({
 export function TimerReadout({
   startedAt,
   todayTotal,
-  inBlock,
   compact = false,
 }: {
   startedAt?: number
   /** Time logged against this activity today, the running session included. */
   todayTotal: number
-  /** Whether a block is open, so a paused timer can say it is paused rather than idle. */
-  inBlock: boolean
   compact?: boolean
 }) {
   const now = useNow(1000)
@@ -76,7 +68,7 @@ export function TimerReadout({
 
   const [figure, caption] = running
     ? [formatElapsed(now - startedAt), `this session · ${formatDuration(todayTotal)} today`]
-    : [formatDuration(todayTotal), inBlock ? 'paused · today' : 'today']
+    : [formatDuration(todayTotal), 'today']
 
   // Lifted while running, because the card is tinted then and `ink-muted` on a tint is under
   // 4.5:1. The same rule as the shell's own summary line.

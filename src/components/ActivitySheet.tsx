@@ -2,10 +2,8 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
-  Pause,
   Play,
   Plus,
-  RotateCcw,
   Square,
   X,
 } from 'lucide-react'
@@ -55,12 +53,9 @@ export default function ActivitySheet({
   trackedTime,
   startedAt,
   todayTotal,
-  inBlock,
   onDayActivate,
   onStart,
-  onPause,
   onStop,
-  onResume,
   onEdit,
   onArchive,
   onMoveEarlier,
@@ -93,21 +88,13 @@ export default function ActivitySheet({
   startedAt?: number
   /** Time logged against this activity today, the running session included. */
   todayTotal: number
-  /** Whether a block is open at all — what the Stop button has to end. */
-  inBlock: boolean
   /**
    * Fill the day in or clear it, returning the reason it could not be cleared — tracked time
    * checks a day off outright, and that is the one thing a tap here cannot undo.
    */
   onDayActivate: (day: DateKey) => string | undefined
   onStart: () => void
-  onPause: () => void
   onStop: () => void
-  /**
-   * Take back the stop that ended the last block. Present only when there is one to take back and
-   * the activity is not already running.
-   */
-  onResume?: () => void
   onEdit: () => void
   onArchive: () => void
   onMoveEarlier?: () => void
@@ -161,35 +148,16 @@ export default function ActivitySheet({
       {!activity.archived && (
         <div className="mt-4 flex items-center gap-2">
           <IconButton
-            label={`${startedAt !== undefined ? 'Pause' : inBlock ? 'Resume' : 'Start'} ${activity.name}`}
+            label={`${startedAt !== undefined ? 'Stop' : 'Start'} ${activity.name}`}
             variant="quiet"
             aria-pressed={startedAt !== undefined}
-            onClick={startedAt !== undefined ? onPause : onStart}
+            onClick={startedAt !== undefined ? onStop : onStart}
           >
-            {startedAt !== undefined ? <Pause className="size-5" /> : <Play className="size-5" />}
-          </IconButton>
-          <IconButton
-            label={`Stop ${activity.name}`}
-            onClick={onStop}
-            disabled={!inBlock}
-            className={inBlock ? '' : 'invisible'}
-          >
-            <Square className="size-4" />
+            {startedAt !== undefined ? <Square className="size-4" /> : <Play className="size-5" />}
           </IconButton>
           <p className="min-w-0 flex-1 truncate text-sm tabular-nums text-ink-soft">
             <TimerReading startedAt={startedAt} todayTotal={todayTotal} />
           </p>
-
-          {/* Taking back a stop is the one mistake no amount of editing entries can undo, because
-              what a stop ends is the *block*, which no entry records. It sits beside the controls
-              rather than on a row: it was only ever attached to one in the Log because that screen
-              had no per-activity control area to put it in. */}
-          {onResume && (
-            <Button variant="quiet" className="shrink-0 px-3 text-xs" onClick={onResume}>
-              <RotateCcw className="size-3.5" aria-hidden />
-              Resume
-            </Button>
-          )}
         </div>
       )}
 

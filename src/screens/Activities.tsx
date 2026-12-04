@@ -40,7 +40,7 @@ import {
   startActivity,
   stopActivity,
 } from '../data/entries.ts'
-import { getPref, setActivityStamp, setPref } from '../data/prefs.ts'
+import { getPref, setPref } from '../data/prefs.ts'
 import {
   OPEN_ENTRY_END,
   displayMode,
@@ -83,8 +83,8 @@ const STREAK_PERIODS: Record<Period, number> = {
 /**
  * The dashboard: every activity as a card, whichever way it is tracked.
  *
- * A check-off card carries one round toggle for today; a timed card carries start/pause and
- * stop over a live readout. They share a shell, so they share one list in the owner's own order,
+ * A check-off card carries one round toggle for today; a timed card carries a start/stop toggle
+ * over a live readout. They share a shell, so they share one list in the owner's own order,
  * and differ in the body: a habit card's history grid, a timer card's clock.
  *
  * Three clocks, deliberately. `useToday` names the day, and re-samples at midnight so a PWA
@@ -99,21 +99,12 @@ export default function Activities() {
   const openEntries = useLiveQuery(() => getOpenEntries(), [])
   const completions = useLiveQuery(() => getCompletions(), [])
 
-  // Mirrored in component state because `prefs` is a plain read: this is the only screen that
-  // opens and closes blocks, so a store to make them reactive across screens would buy nothing.
-  const [blockStartedAt, setBlockStartedAt] = useState(() => getPref('blockStartedAt'))
-  // Read as well as written now that the sheet offers Resume, so it is mirrored the same way.
-  const [resumable, setResumable] = useState(() => getPref('resumableBlockStartedAt'))
-
   const day = dayWindow(now)
   const horizon = trailingWindows(now, 'week', HISTORY_WEEKS)
-  // One read for the whole screen. Nothing in a block predates the moment it opened, so the
-  // earliest open block bounds them all; a running card whose block was lost to cleared storage
-  // falls back to its own stretch, so those count too.
+  // One read for the whole screen, reaching back far enough to hold every running stretch.
   const readStart = Math.min(
     horizon[0].start,
     day.start,
-    ...Object.values(blockStartedAt),
     ...(openEntries ?? []).map((entry) => entry.startedAt),
   )
   const entries = useLiveQuery(
@@ -129,8 +120,8 @@ export default function Activities() {
   // Reorder mode: a card only becomes a drag handle here, so an everyday tap on a timer or a
   // check-off is never mistaken for the start of a drag.
   const [editing, setEditing] = useState(false)
-  // Device setting, mirrored like the block markers: this is the only screen that reads it, so a
-  // reactive store would buy nothing.
+  // Device setting, mirrored in component state because `prefs` is a plain read: this is the only
+  // screen that reads it, so a reactive store would buy nothing.
   const [compact, setCompact] = useState(() => getPref('compactActivities'))
   // A deadline rather than a timer: `now` already ticks this screen, so it can retire the toast
   // too, and there is no interval to own or clean up.
@@ -154,28 +145,6 @@ export default function Activities() {
   const summarise = (activity: Activity) =>
     summariseActivity(activity, entries, completions, horizon, now)
 
-  /** Open or close an activity's block. `at` of `undefined` closes it. */
-  const setBlockStart = (activityId: string, at?: number) => {
-    setBlockStartedAt(setActivityStamp('blockStartedAt', activityId, at))
-  }
-
-  /**
-   * Open a timer, either resuming the block it is already in or beginning a new one.
-   *
-   * The block is anchored on the entry's own `startedAt` rather than on the clock, so a double
-   * tap that lands on the same open entry anchors to that entry either way.
-   */
-  const startOrResume = async (activityId: string) => {
-    const resuming = blockStartedAt[activityId] !== undefined
-    const entry = await startActivity(activityId)
-    if (!resuming) {
-      setBlockStart(activityId, entry.startedAt)
-      // A new block discards the stopped one the sheet could have offered back: once time is
-      // being tracked against a fresh block, the old one is history.
-      setResumable(setActivityStamp('resumableBlockStartedAt', activityId, undefined))
-    }
-  }
-
   /**
    * Say that a stretch was too short to keep. Halting a timer is the one action here with an
    * outcome the screen would not otherwise show — the card just goes quiet — so it is the one
@@ -189,40 +158,9 @@ export default function Activities() {
     })
   }
 
-  // Both close the entry. Stopping also ends the block, which is what makes the next start
-  // begin a fresh timer instead of carrying the old total forward.
-  const pause = async (activityId: string) => {
-    const { discarded } = await stopActivity(activityId)
-    if (discarded) reportDiscarded(activityId)
-  }
-
-  /**
-   * End the block as well as the entry, filing where it began so the sheet can put it back.
-   * Stopping is otherwise the one action here that loses something no entry records.
-   */
   const stop = async (activityId: string) => {
-    const blockStart = blockStartedAt[activityId] ?? startedAtByActivity.get(activityId)
     const { discarded } = await stopActivity(activityId)
-    setBlockStart(activityId, undefined)
-    if (blockStart !== undefined) {
-      setResumable(setActivityStamp('resumableBlockStartedAt', activityId, blockStart))
-    }
     if (discarded) reportDiscarded(activityId)
-  }
-
-  /**
-   * Take back the stop that ended this block: restore where it began, and open a stretch to carry
-   * it on.
-   *
-   * The new stretch starts now rather than at the stop, which leaves a gap for however long the
-   * mistake went unnoticed. That is the honest direction to be wrong in — the alternative invents
-   * tracked time — and the gap is one entry edit away from being fixed, in the same sheet.
-   */
-  const resume = async (activityId: string) => {
-    const blockStart = resumable[activityId]
-    await startActivity(activityId)
-    setBlockStart(activityId, blockStart)
-    setResumable(setActivityStamp('resumableBlockStartedAt', activityId, undefined))
   }
 
   /**
@@ -322,9 +260,6 @@ export default function Activities() {
   const renderCard = (activity: Activity): ReactNode => {
     const stats = summarise(activity)
     const startedAt = startedAtByActivity.get(activity.id)
-    // A running card with no recorded block treats its own stretch as one, so a timer left open
-    // across cleared storage still reads sensibly.
-    const blockStart = blockStartedAt[activity.id] ?? startedAt
     const shared = { activity, onOpen: () => setOpenId(activity.id) }
 
     return displayMode(activity) === 'habit' ? (
@@ -353,10 +288,8 @@ export default function Activities() {
         total={stats.total}
         startedAt={startedAt}
         todayTotal={dayTotals.perActivity.get(activity.id) ?? 0}
-        inBlock={blockStart !== undefined}
         compact={compact}
-        onStart={() => void startOrResume(activity.id)}
-        onPause={() => void pause(activity.id)}
+        onStart={() => void startActivity(activity.id)}
         onStop={() => void stop(activity.id)}
       />
     )
@@ -477,7 +410,6 @@ export default function Activities() {
           (() => {
             const stats = summarise(openActivity)
             const startedAt = startedAtByActivity.get(openActivity.id)
-            const blockStart = blockStartedAt[openActivity.id] ?? startedAt
             return (
               <ActivitySheet
                 activity={openActivity}
@@ -490,24 +422,13 @@ export default function Activities() {
                 trackedTime={stats.trackedTime}
                 startedAt={startedAt}
                 todayTotal={dayTotals.perActivity.get(openActivity.id) ?? 0}
-                inBlock={blockStart !== undefined}
                 entries={recentEntries(entries, openActivity.id)}
                 // Every activity can hold time now, so an entry can be moved onto any of them.
                 timedActivities={visible}
                 now={now}
                 onDayActivate={(dayKey) => toggleDay(openActivity, stats, dayKey)}
-                onStart={() => void startOrResume(openActivity.id)}
-                onPause={() => void pause(openActivity.id)}
+                onStart={() => void startActivity(openActivity.id)}
                 onStop={() => void stop(openActivity.id)}
-                onResume={
-                  // Nothing to take back once it is running again, and an archived activity is not
-                  // offered: archiving stopped its timer on purpose.
-                  resumable[openActivity.id] !== undefined &&
-                  startedAt === undefined &&
-                  !openActivity.archived
-                    ? () => void resume(openActivity.id)
-                    : undefined
-                }
                 onEdit={() =>
                   setDraft({ draft: draftFrom(openActivity), id: openActivity.id })
                 }
