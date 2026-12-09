@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
  * tick, since browsers throttle timers in hidden tabs.
  *
  * (The purity rule that bans React from `lib/` is about `lib/accounting/`; this hook is
- * shared by the Tracker and the Today timeline and belongs to neither.)
+ * shared by several screens and belongs to none of them.)
  */
 export function useNow(every = 1000): number {
   const [now, setNow] = useState(Date.now)

@@ -313,8 +313,8 @@ function HistoryGrid({
  * One timed activity's recorded stretches, newest first — and the place they get corrected.
  *
  * This is what the Log screen used to be, narrowed to one activity. What that screen could do and
- * this cannot is show a past day across *every* activity at once; Today still does it for today,
- * and Insights' breakdown gives per-activity totals for a period.
+ * this cannot is show a past day across *every* activity at once; Insights' breakdown gives
+ * per-activity totals for a period instead.
  *
  * A plain reverse-chronological list rather than the Log's week stepper: a sheet is a glance, not
  * an archive, and browsing arbitrary weeks of one activity is what the Insights trend is for.
