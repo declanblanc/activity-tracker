@@ -12,7 +12,7 @@ import { useNow } from '../../lib/useNow.ts'
  * The count alone, with no "since 6:45 PM" after it. This sits in a card about a third of
  * a phone's width, where the start time wrapped onto a second line — and a bare clock
  * time is a lie about the stretch that has been open since Friday, which is exactly the
- * one worth noticing. The sheet's own list and Today both name the start.
+ * one worth noticing. The sheet's own list names the start.
  */
 export default function RunningTimer({ startedAt }: { startedAt: number }) {
   const now = useNow()

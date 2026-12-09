@@ -27,8 +27,8 @@ These are the ones that look wrong until you know why. All are settled decisions
   only: which card the Activities list draws. **One choice, not two flags** — that list draws one
   card per activity, so the pair of booleans this replaced had a "both" state it could not honour,
   and in practice nothing read them: the list split on `measure`, so a card asked for as a timer
-  came out a heat map. Nothing outside that one screen reads `display`; Today and Insights ask the
-  records instead, since any activity may hold intervals. `measure` is a separate thing: the
+  came out a heat map. Nothing outside that one screen reads `display`; Insights asks the records
+  instead, since any activity may hold intervals. `measure` is a separate thing: the
   *scored* axis — the one the single goal, the streak and the "total" are about, and the axis the
   sheet leads its layout with. The two are **decoupled**: a card can be a timer while the goal is
   scored on the check-off, which is why a habit card draws `gridAmounts` (the check-offs) rather
@@ -42,7 +42,7 @@ These are the ones that look wrong until you know why. All are settled decisions
 - **`HeatGrid` is for check-off activities only**, and takes a colour and a weekly target rather
   than an `Activity` so there is nothing in it to branch on. A contribution square is on or off,
   which throws away the quantity that is the whole point of a timed activity. Timed history lives
-  in the sheet's own entry list, the Today timeline and the Insights trend. A timer card's body is
+  in the sheet's own entry list and the Insights trend. A timer card's body is
   a large live readout instead, which is also what sets it apart from habit cards in the one list
   they share; the grid's default `stretch` evens the heights in a row, which is why there are no
   per-kind zones.
@@ -184,13 +184,10 @@ These are the ones that look wrong until you know why. All are settled decisions
   swipe-to-delete on the card; it read `pointercancel` as a completed swipe, and since a touch
   that turns into a vertical scroll cancels the pointer, scrolling the dashboard deleted
   activities. A destructive action does not hang off a gesture the card has to guess at.
-- **The app shell is `h-dvh` and `<main>` is the scroll container**, not the document. Today's
-  timeline asks for exactly the height left over, and a percentage height only resolves inside a
-  flex item whose own height is definite — `min-h-dvh` is not. Any screen taller than the viewport
+- **The app shell is `h-dvh` and `<main>` is the scroll container**, not the document. That is what
+  pull-to-refresh listens on, and it keeps the offline banner above the scroll rather than in it.
+  Any screen taller than the viewport
   scrolls inside `<main>`; the tab bar and the `docked` toasts are fixed and do not notice.
-- **On Today, the bar container is `pointer-events-none` and each bar restores it.** The container
-  spans the whole day whatever its bars do, so without that it swallows every click meant for the
-  empty space behind it — which is what adds an entry.
 
 ## Conventions
 
