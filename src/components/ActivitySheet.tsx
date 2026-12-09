@@ -1,5 +1,4 @@
 import {
-  BarChart3,
   ChevronLeft,
   ChevronRight,
   Play,
@@ -8,7 +7,6 @@ import {
   X,
 } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router'
 import { isOpen, type Activity, type DateKey, type Entry } from '../data/types.ts'
 import { targetAt } from '../lib/accounting/goals.ts'
 import { formatAmount, formatDuration, formatTime } from '../lib/format.ts'
@@ -35,9 +33,7 @@ export const SHEET_ENTRIES = 30
  * so splitting would duplicate sixty lines to vary fifteen.
  *
  * The sheet, not a route, wins the tap on a card's title: it opens over the grid with no route
- * change and no chart bundle to fetch. It carries a link to the focused Insights view for the
- * things that genuinely need one — the trend, the deltas, the period stepper — and stays cheap
- * itself.
+ * change.
  */
 export default function ActivitySheet({
   activity,
@@ -215,16 +211,6 @@ export default function ActivitySheet({
         </>
       )}
 
-      <div className="mt-6">
-        <Link
-          to={`/insights?activity=${activity.id}`}
-          className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-accent-ink"
-        >
-          <BarChart3 className="size-4" />
-          View insights
-        </Link>
-      </div>
-
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-8">
         <Button variant="quiet" onClick={onEdit}>
           Edit
@@ -313,11 +299,10 @@ function HistoryGrid({
  * One timed activity's recorded stretches, newest first — and the place they get corrected.
  *
  * This is what the Log screen used to be, narrowed to one activity. What that screen could do and
- * this cannot is show a past day across *every* activity at once; Today still does it for today,
- * and Insights' breakdown gives per-activity totals for a period.
+ * this cannot is show a past day across *every* activity at once; Today still does it for today.
  *
  * A plain reverse-chronological list rather than the Log's week stepper: a sheet is a glance, not
- * an archive, and browsing arbitrary weeks of one activity is what the Insights trend is for.
+ * an archive.
  *
  * ponytail: capped at `SHEET_ENTRIES`, sliced from the year the dashboard already read — so this
  * costs no query of its own. Ceiling: a stretch older than that year, or older than the newest

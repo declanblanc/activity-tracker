@@ -36,8 +36,8 @@ watch one "device" pick up the other's change.
 
 ## How it is built
 
-Vite + React + TypeScript + Tailwind v4, Dexie over IndexedDB, date-fns for calendars, Recharts
-for the one chart, lucide for icons. Installable and fully offline — every screen works with no
+Vite + React + TypeScript + Tailwind v4, Dexie over IndexedDB, date-fns for calendars, lucide
+for icons. Installable and fully offline — every screen works with no
 network, because all the data is local.
 
 ## The one idea worth knowing
@@ -60,10 +60,10 @@ So "3 days of 5 this week" and "2h 45m of 4h today" go through exactly the same 
 
 What is *not* shared is how history gets drawn, and deliberately so. A check-off activity gets the
 contribution grid, which answers "on which days did this happen". A timed one gets a list of its
-stretches, the Today timeline and the Insights trend, all of which can show *how much* — a square
+stretches and the Today timeline, both of which can show *how much* — a square
 that is merely on or off would make twenty minutes and six hours look identical.
 
-## The four screens
+## The three screens
 
 - **Activities** — every activity as a card. Check-offs carry a tick and a grid; timers carry
   a start/stop toggle and a live reading. Tapping a card's name opens its **sheet**, which is where
@@ -71,16 +71,11 @@ that is merely on or off would make twenty minutes and six hours look identical.
 - **Today** — one day as a vertical timeline, overlapping timers packed into lanes, drawn to fit the
   screen so the shape of the day needs no scrolling. Tap a bar to correct it; tap empty space before
   now to write down a stretch that started there.
-- **Insights** — four questions in order of usefulness: what is worth knowing (a handful of
-  ranked sentences), how the goals stand, whether this period is normal for you, and what shape
-  the history has — a trend, the weekday rhythm, what got done and where the time went. Coverage
-  sits last and collapsed. Picking one activity focuses the screen on it and adds its record book.
 - **Settings** — export, import, update check.
 
 There is no separate log screen: a timed activity's stretches are listed in its own sheet, newest
 first, and each row opens the form that corrects it. The trade-off is that there is no one place
-showing every activity's stretches for an arbitrary past day — Today does it for today, and
-Insights' breakdown gives per-activity totals for a period.
+showing every activity's stretches for an arbitrary past day — Today does it for today.
 
 ## Where the data lives
 
@@ -91,7 +86,7 @@ rather than overwrites: last write wins per record, so re-importing a stale back
 back a day you logged after it was taken. There is also a CSV export for a spreadsheet, which
 cannot be imported back, and says so.
 
-## Six details that look like details but are not
+## Five details that look like details but are not
 
 **Days are named by local calendar parts, never `toISOString()`.** Logging something at 6pm
 Tuesday in California would otherwise fill in Wednesday's square.
@@ -112,13 +107,6 @@ indistinguishable from "I never touched it", so a stale import would bring it ba
 intervals, so overlapping timers each count in full. Tracked wall-clock is the *union* across
 every activity, counting shared time once. The second is what makes "untracked" mean anything;
 reconciling them would break both.
-
-**A period still running is never compared against a finished one.** Every comparison on Insights
-goes through [src/lib/pace.ts](src/lib/pace.ts), which pairs the same count of *closed days* on
-each side — so Tuesday's two days are read against last week's first two, not against last week
-entire. Where nothing has closed there is no comparison rather than a wrong one, which is why the
-day scale shows a goal instead of a delta. Without it, a perfectly normal Tuesday reported itself
-as "48h 37m down".
 
 ## Streaks
 

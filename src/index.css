@@ -24,8 +24,7 @@
  * Every value here is the Tailwind colour the app already resolved to, so naming them
  * changed nothing on screen. The point is that a surface is now called a surface: a
  * screen asks for `bg-surface` rather than picking `slate-800` out of a ramp and hoping
- * the other seven files picked the same one. They did not — the same "success" green was
- * written `emerald-400` in Settings and `green-400` in Insights.
+ * the other seven files picked the same one.
  */
 @theme {
   /**
@@ -68,7 +67,7 @@
    *
    * White on sky-600 is 4.02:1, which fails at the 14px every button label uses. The
    * obvious fix, darkening the accent, breaks something else: the accent is also the
-   * meter and trend-bar fill, and against the recessed track those need 3:1 as graphics
+   * meter fill, and against the recessed track it needs 3:1 as a graphic
    * (sky-600 gives 3.55:1, sky-700 only 2.47:1). Inverting the label instead fixes every
    * filled button at once and leaves the fills alone. 4.6:1, and dark-on-bright reads as
    * a decision rather than a default.
@@ -76,8 +75,7 @@
   --color-on-accent: var(--color-slate-950);
 
   /**
-   * Two status colours, not three. There is no `caution`: amber's only use was the
-   * "went down" delta on Insights, and a delta does not know which direction is good.
+   * Two status colours, not three. There is no `caution`: nothing needs a third state.
    * A token nothing uses is the abstraction that outlives its reason.
    */
   --color-positive: var(--color-emerald-400);

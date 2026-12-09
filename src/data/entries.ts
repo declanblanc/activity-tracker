@@ -36,7 +36,7 @@ export async function getOpenEntries(): Promise<Entry[]> {
  *
  * ponytail: the `endedAt` key range walks forward from `rangeStart`, so a window far
  * in the past scans every entry recorded since. At one owner's volume (~18k
- * entries/year) that is milliseconds. If Insights over old months ever measures slow,
+ * entries/year) that is milliseconds. If a read over old months ever measures slow,
  * add a compound `[deletedAt+endedAt]` index and range on it — no API change.
  */
 export async function getEntriesInRange(rangeStart: number, rangeEnd: number): Promise<Entry[]> {

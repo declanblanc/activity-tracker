@@ -1,5 +1,3 @@
-import type { Scale } from './types.ts'
-
 /**
  * Persisted device settings — the second of the three state tiers (Dexie for domain data,
  * this for device settings, component state for the ephemeral rest).
@@ -14,7 +12,6 @@ import type { Scale } from './types.ts'
 
 /** The complete list of persisted device state. */
 type Prefs = {
-  insightsScale: Scale
   /** Activities screen: drop each card's heat strip so more fit on one page. */
   compactActivities: boolean
   /** Epoch ms; 0 = not snoozed. */
@@ -50,7 +47,6 @@ type Prefs = {
 }
 
 const DEFAULTS: Prefs = {
-  insightsScale: 'day',
   compactActivities: false,
   forgottenPromptSnoozedUntil: 0,
   syncToken: '',

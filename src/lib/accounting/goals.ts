@@ -35,9 +35,7 @@ export type ScoredPeriod = {
  * How many consecutive periods met the target, ending with the most recent one that counts,
  * and the longest such run anywhere in `periods`.
  *
- * `periods` must be contiguous and oldest-first, all at the target's own period size — which
- * need not be the scale on screen, so a weekly goal's streak counts weeks however Insights
- * is currently set.
+ * `periods` must be contiguous and oldest-first, all at the target's own period size.
  *
  * A period still in progress is **skipped rather than counted as a miss**: a day half-done
  * is not a day missed, and a streak must not read zero every morning until its owner gets

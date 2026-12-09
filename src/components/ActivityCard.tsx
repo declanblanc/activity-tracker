@@ -369,8 +369,8 @@ export function CountCard({
  * A timed activity: one Start/Stop toggle, over a live readout.
  *
  * **No history grid.** A contribution square is on or off, so twenty minutes and six hours would
- * look identical; the history goes where magnitude survives — the stretch list in its own sheet,
- * the Today timeline and the Insights trend. The body is a clock instead, which is also what sets
+ * look identical; the history goes where magnitude survives — the stretch list in its own sheet
+ * and the Today timeline. The body is a clock instead, which is also what sets
  * the card apart at a glance in a list it shares with habit cards. The header carries the goal
  * line a habit card's does, so the two say the same thing about progress in the same place.
  *
