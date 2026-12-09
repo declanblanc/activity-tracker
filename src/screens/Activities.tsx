@@ -21,7 +21,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import ActivityForm from '../components/ActivityForm.tsx'
 import { blankDraft, draftFrom, toInput, type Draft } from '../components/activityDraft.ts'
 import { CountCard, DurationCard } from '../components/ActivityCard.tsx'
-import ActivitySheet, { SHEET_ENTRIES } from '../components/ActivitySheet.tsx'
+import ActivitySheet from '../components/ActivitySheet.tsx'
 import Button from '../components/ui/Button.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
@@ -51,7 +51,7 @@ import {
   type Period,
 } from '../data/types.ts'
 import { streaks, targetAt } from '../lib/accounting/goals.ts'
-import { periodTotals, totalSince } from '../lib/accounting/totals.ts'
+import { periodTotals } from '../lib/accounting/totals.ts'
 import { completionAmounts, dayAmounts, periodAmounts, trackedByDay } from '../lib/days.ts'
 import { formatDuration } from '../lib/format.ts'
 import { nextColor } from '../lib/palette.ts'
@@ -418,11 +418,8 @@ export default function Activities() {
                 thisPeriod={stats.thisPeriod}
                 streak={stats.streak}
                 longest={stats.longest}
-                total={stats.total}
-                trackedTime={stats.trackedTime}
                 startedAt={startedAt}
                 todayTotal={dayTotals.perActivity.get(openActivity.id) ?? 0}
-                entries={recentEntries(entries, openActivity.id)}
                 // Every activity can hold time now, so an entry can be moved onto any of them.
                 timedActivities={visible}
                 now={now}
@@ -476,20 +473,6 @@ export default function Activities() {
   )
 }
 
-/**
- * One activity's most recent stretches, newest first.
- *
- * Sliced from the read the screen already did rather than queried: the dashboard holds a year of
- * entries for the strips and streaks, and the newest thirty of one activity's are in there. The
- * same horizon therefore bounds the sheet's list, its streak and its total, which is the honest
- * arrangement — one number in the sheet cannot see further back than another.
- */
-function recentEntries(entries: Entry[], activityId: string): Entry[] {
-  const own = entries.filter((entry) => entry.activityId === activityId)
-  // `getEntriesInRange` sorts oldest first, so the newest are at the end.
-  return own.slice(-SHEET_ENTRIES).reverse()
-}
-
 type ActivityStats = {
   amounts: Map<DateKey, number>
   /**
@@ -510,8 +493,6 @@ type ActivityStats = {
   streak: number
   longest: number
   total: number
-  /** Time tracked over the horizon — the secondary total a hybrid check-off shows beside its grid. */
-  trackedTime: number
 }
 
 /**
@@ -538,7 +519,6 @@ function summariseActivity(
       ? amounts
       : completionAmounts(activity.id, entries, completions, days, now)
   const trackedDays = trackedByDay(activity.id, entries, days, now)
-  const trackedTime = totalSince(entries, activity.id, horizon[0].start, now)
 
   // With no target of its own an activity is streaked by the day against any amount at all,
   // which is what a filled square already means.
@@ -569,7 +549,6 @@ function summariseActivity(
     streak: current,
     longest,
     total,
-    trackedTime,
   }
 }
 

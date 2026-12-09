@@ -9,11 +9,15 @@ import {
   parseKey,
   periodWindow,
   shiftKey,
+  slicesOf,
+  spanWindow,
+  stepSpan,
   toDateTimeInput,
   todayKey,
   trailingWindows,
   weekdayOf,
   weekWindow,
+  yearWindow,
 } from './time.ts'
 
 // The suite is pinned to America/Los_Angeles by vite.config.ts. Every assertion below
@@ -257,5 +261,62 @@ describe('datetime-local conversion', () => {
   it('reads an incomplete value as NaN rather than as some other time', () => {
     expect(fromDateTimeInput('')).toBeNaN()
     expect(fromDateTimeInput('2026-07-31T')).toBeNaN()
+  })
+})
+
+describe('yearWindow', () => {
+  it('runs from local New Year to the next', () => {
+    const { start, end } = yearWindow(local('2026-07-04T12:00:00-07:00'))
+    expect(start).toBe(local('2026-01-01T00:00:00-08:00'))
+    expect(end).toBe(local('2027-01-01T00:00:00-08:00'))
+  })
+})
+
+describe('slicesOf', () => {
+  const at = local('2026-12-08T12:00:00-08:00')
+
+  it('cuts a year into its twelve months', () => {
+    const months = slicesOf(yearWindow(at), 'year')
+    expect(months).toHaveLength(12)
+    expect(months[0]).toEqual(monthWindow(local('2026-01-15T12:00:00-08:00')))
+    expect(months[11].end).toBe(yearWindow(at).end)
+  })
+
+  it("clips a month's edge weeks to the month, so they add up to it", () => {
+    // December 2026 starts on a Tuesday and ends on a Thursday.
+    const month = monthWindow(at)
+    const weeks = slicesOf(month, 'month')
+    expect(weeks).toHaveLength(5)
+    expect(weeks[0]).toEqual({ start: month.start, end: local('2026-12-06T00:00:00-08:00') })
+    expect(weeks[4]).toEqual({ start: local('2026-12-27T00:00:00-08:00'), end: month.end })
+    const covered = weeks.reduce((sum, week) => sum + week.end - week.start, 0)
+    expect(covered).toBe(month.end - month.start)
+  })
+
+  it('cuts a week into seven days, the DST one included', () => {
+    const days = slicesOf(weekWindow(local('2026-03-10T12:00:00-07:00')), 'week')
+    expect(days).toHaveLength(7)
+    expect(days.map((day) => (day.end - day.start) / HOUR)).toEqual([23, 24, 24, 24, 24, 24, 24])
+  })
+
+  it('has nothing finer than a day', () => {
+    expect(slicesOf(dayWindow(at), 'day')).toEqual([])
+  })
+})
+
+describe('stepSpan', () => {
+  it('steps a month back from the 31st into the month before', () => {
+    const back = stepSpan(local('2026-03-31T12:00:00-07:00'), 'month', -1)
+    expect(spanWindow(back, 'month')).toEqual(monthWindow(local('2026-02-10T12:00:00-08:00')))
+  })
+
+  it('steps forward across a year end', () => {
+    const next = stepSpan(local('2026-12-31T23:00:00-08:00'), 'day', 1)
+    expect(next).toBe(local('2027-01-01T00:00:00-08:00'))
+  })
+
+  it('steps back a whole day across the spring-forward change', () => {
+    const back = stepSpan(local('2026-03-09T12:00:00-07:00'), 'day', -1)
+    expect(back).toBe(local('2026-03-08T00:00:00-08:00'))
   })
 })

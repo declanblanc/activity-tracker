@@ -59,8 +59,8 @@ neither knowing nor caring which kind of activity it is looking at.
 So "3 days of 5 this week" and "2h 45m of 4h today" go through exactly the same code.
 
 What is *not* shared is how history gets drawn, and deliberately so. A check-off activity gets the
-contribution grid, which answers "on which days did this happen". A timed one gets a list of its
-stretches and the Today timeline, both of which can show *how much* — a square
+contribution grid, which answers "on which days did this happen". A timed one gets its time spent
+by day, week, month or year, and the Today timeline, both of which can show *how much* — a square
 that is merely on or off would make twenty minutes and six hours look identical.
 
 ## The three screens
@@ -73,8 +73,8 @@ that is merely on or off would make twenty minutes and six hours look identical.
   now to write down a stretch that started there.
 - **Settings** — export, import, update check.
 
-There is no separate log screen: a timed activity's stretches are listed in its own sheet, newest
-first, and each row opens the form that corrects it. The trade-off is that there is no one place
+There is no separate log screen. An activity's sheet shows its time spent over any day, week, month
+or year, and a day lists its stretches, each of which opens the form that corrects it. The trade-off is that there is no one place
 showing every activity's stretches for an arbitrary past day — Today does it for today.
 
 ## Where the data lives

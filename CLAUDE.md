@@ -44,10 +44,13 @@ These are the ones that look wrong until you know why. All are settled decisions
   they share; the grid's default `stretch` evens the heights in a row, which is why there are no
   per-kind zones.
 - **An activity's history and its corrections live in its sheet**, not on a screen of their own.
-  `ActivitySheet` owns the entry-list draft state, so closing the sheet discards a half-typed
-  correction and no screen has to know one was in progress. The list is sliced from the year the
-  dashboard already read, which is why the same horizon bounds the list, the streak and the total.
-  There is deliberately no cross-activity history: that was a Log screen, and it was dropped.
+  `TimeSpent` owns its span, its position and the entry draft, so closing the sheet discards a
+  half-typed correction and puts the view back on today. It reads its own entries, one span at a
+  time, through `getEntriesForActivity`, rather than slicing the dashboard's year: that slice is
+  what used to stop the list a week or so back. Spans are `Span` in `lib/time.ts`, a `Period`
+  plus the year, which is a reading scale and never a goal period. A month's weeks are clipped to
+  the month (`slicesOf`) so the rows always add up to the header. There is deliberately no
+  cross-activity history: that was a Log screen, and it was dropped.
 - **Never write `null` to an indexed field.** `null` is not a valid IndexedDB key: a record with
   one silently disappears from that index, and `.equals(null)` throws. Open-ness and liveness use
   the numeric sentinels `OPEN_ENTRY_END` and `NOT_DELETED`. Booleans are not valid keys either,

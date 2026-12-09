@@ -94,26 +94,6 @@ export function perActivityTotals(
   return sumByActivity(clip(entries, window, now))
 }
 
-/**
- * One activity's tracked time from `from` up to `now`, ignoring every other activity.
- *
- * No calendar period is involved: `from` is any instant, and a stretch still running is
- * counted up to `now`.
- *
- * Summed rather than unioned, like every other per-activity total: one activity cannot
- * hold two open entries, and `saveEntry` folds any overlap a hand-edit introduces, so
- * its intervals are disjoint by construction.
- */
-export function totalSince(
-  entries: Entry[],
-  activityId: string,
-  from: number,
-  now: number,
-): number {
-  const own = entries.filter((entry) => entry.activityId === activityId)
-  return perActivityTotals(own, { start: from, end: now }, now).get(activityId) ?? 0
-}
-
 /** The union of every interval in the window, shared time counted once. */
 export function trackedWallClock(entries: Entry[], window: TimeWindow, now: number): number {
   return unionLength(clip(entries, window, now))
