@@ -5,7 +5,6 @@ import {
   bucketTotals,
   perActivityTotals,
   periodTotals,
-  totalSince,
   trackedWallClock,
   untracked,
 } from './totals.ts'
@@ -121,53 +120,6 @@ describe('perActivityTotals', () => {
     )
     // Five activity-hours over three hours of wall-clock, and both numbers are right.
     expect(trackedWallClock(entries, day, now)).toBe(3 * HOUR)
-  })
-})
-
-describe('totalSince', () => {
-  const from = local('2026-07-30T09:00:00-07:00')
-
-  it('adds up the stretches and ignores the gaps between them', () => {
-    const now = local('2026-07-30T17:00:00-07:00')
-    const entries = [
-      entry('work', from, local('2026-07-30T12:00:00-07:00')),
-      entry('work', local('2026-07-30T13:00:00-07:00'), now),
-    ]
-
-    // Eight hours from first start to now, seven of them tracked: the hour stopped for
-    // lunch is not in the total.
-    expect(totalSince(entries, 'work', from, now)).toBe(7 * HOUR)
-  })
-
-  it('counts a running stretch up to now', () => {
-    const now = local('2026-07-30T13:30:00-07:00')
-    const entries = [
-      entry('work', from, local('2026-07-30T12:00:00-07:00')),
-      entry('work', local('2026-07-30T13:00:00-07:00'), OPEN_ENTRY_END),
-    ]
-
-    expect(totalSince(entries, 'work', from, now)).toBe(3.5 * HOUR)
-  })
-
-  it('leaves out other activities and anything before `from`', () => {
-    const now = local('2026-07-30T10:00:00-07:00')
-    const entries = [
-      // An earlier stretch of the same activity, already stopped.
-      entry('work', local('2026-07-30T07:00:00-07:00'), local('2026-07-30T08:00:00-07:00')),
-      entry('work', from, now),
-      entry('reading', from, now),
-    ]
-
-    expect(totalSince(entries, 'work', from, now)).toBe(1 * HOUR)
-  })
-
-  it('spans midnight, because `from` is not a calendar period', () => {
-    // A sleep timer started at 23:00 and still running at 07:00 is one eight-hour stretch,
-    // not two day-shaped pieces.
-    const start = local('2026-07-30T23:00:00-07:00')
-    const now = local('2026-07-31T07:00:00-07:00')
-
-    expect(totalSince([entry('sleep', start, OPEN_ENTRY_END)], 'sleep', start, now)).toBe(8 * HOUR)
   })
 })
 

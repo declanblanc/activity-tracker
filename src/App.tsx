@@ -1,5 +1,5 @@
-import { BarChart3, LayoutGrid, Settings2 } from 'lucide-react'
-import { lazy, Suspense, useCallback, useRef, type ComponentType, type ReactElement } from 'react'
+import { LayoutGrid, Settings2 } from 'lucide-react'
+import { useCallback, useRef, type ComponentType, type ReactElement } from 'react'
 import { NavLink, Route, Routes } from 'react-router'
 import ForgottenPrompt from './components/ForgottenPrompt.tsx'
 import PullToRefresh from './components/PullToRefresh.tsx'
@@ -11,14 +11,7 @@ import DeletedActivities from './screens/DeletedActivities.tsx'
 import Settings from './screens/Settings.tsx'
 
 /**
- * The one lazily loaded screen. Recharts is 450 kB of a 740 kB precache, for one bar chart on
- * one screen — so the install cost and the cold start of every other screen were paying for a
- * chart most sessions never open.
- */
-const Insights = lazy(() => import('./screens/Insights.tsx'))
-
-/**
- * The three screens, in tab order. One list drives both the routes and the nav.
+ * The two screens, in tab order. One list drives both the routes and the nav.
  *
  * Home is "Activities" rather than "Tracker": it holds everything now, checked off or timed, so
  * naming it after the timer half would be a lie about two thirds of the cards on it.
@@ -33,7 +26,6 @@ const SCREENS: {
   element?: ReactElement
 }[] = [
   { path: '/', label: 'Activities', Icon: LayoutGrid, element: <Activities /> },
-  { path: '/insights', label: 'Insights', Icon: BarChart3, element: <Insights /> },
   { path: '/settings', label: 'Settings', Icon: Settings2, element: <Settings /> },
 ]
 
@@ -67,7 +59,7 @@ export default function App() {
     // nothing else notices.
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas md:flex-row">
       <Sidebar />
-      {/* `min-w-0` so a wide child (the trend chart) cannot push the flex row past the viewport
+      {/* `min-w-0` so a wide child cannot push the flex row past the viewport
           instead of shrinking. `clear-nav` leaves room for the bottom bar and the home indicator
           beneath it, and collapses at `md` where neither exists. */}
       {/* The column puts the offline banner above the scroll rather than inside it, so it stays put
@@ -82,19 +74,15 @@ export default function App() {
           className="clear-nav relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
         >
           <PullToRefresh scrollRef={mainRef} onRefresh={refresh}>
-            {/* No fallback content: the chunk is served from the same cache as the shell, so the
-                wait is a frame or two, and a spinner that flashes is worse than nothing. */}
-            <Suspense fallback={null}>
-              <Routes>
-                {SCREENS.map(({ path, element }) => (
-                  <Route key={path} path={path} element={element} />
-                ))}
-                {/* Reached from Settings, not the tab bar: recovering a deleted activity is a rare
-                    errand and does not earn a fourth tab. */}
-                <Route path="/deleted" element={<DeletedActivities />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </Suspense>
+            <Routes>
+              {SCREENS.map(({ path, element }) => (
+                <Route key={path} path={path} element={element} />
+              ))}
+              {/* Reached from Settings, not the tab bar: recovering a deleted activity is a rare
+                  errand and does not earn a tab. */}
+              <Route path="/deleted" element={<DeletedActivities />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
           </PullToRefresh>
         </main>
       </div>
@@ -111,7 +99,7 @@ function NotFound() {
     <section className="screen-pad mx-auto w-full max-w-3xl">
       <h1 className="text-xl font-semibold text-ink">Not found</h1>
       <p className="mt-2 text-sm text-ink-muted">
-        That page does not exist. Everything lives behind the three tabs.
+        That page does not exist. Everything lives behind the two tabs.
       </p>
     </section>
   )
@@ -149,7 +137,7 @@ function Sidebar() {
 }
 
 /**
- * Phone navigation: three tabs across the bottom edge, above the home indicator.
+ * Phone navigation: two tabs across the bottom edge, above the home indicator.
  *
  * The labels are visible rather than `aria-label`-only. The icons alone left several of the
  * destinations as guesswork. The visible text is also the accessible name now, so there are no
@@ -161,7 +149,7 @@ function BottomBar() {
       aria-label="Main"
       // `z-20` above any sticky heading a screen of its own sets at `z-10`, which would otherwise
       // scroll out over the top of the tab bar.
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line bg-surface md:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-line bg-surface md:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       {SCREENS.map(({ path, label, Icon }) => (

@@ -12,14 +12,11 @@ predecessor apps (`../time-tracker`, `../habit-tracker`) were merged into it.
 These are the ones that look wrong until you know why. All are settled decisions.
 
 - **`measure` is branched on in exactly one place**, `dayAmounts` in `lib/days.ts`. Everything
-  downstream — `periodAmounts`, `streaks`, the goals panel — sees one amount per day and must stay
+  downstream — `periodAmounts`, `streaks`, the goal line — sees one amount per day and must stay
   measure-agnostic. A second `measure ===` in `lib/` is a smell. A screen may branch on it to
   decide *which components to render*, which is how the grid stays check-off-only; what it may not
-  do is compute two different numbers. The other exceptions are `formatAmount` (the last step
-  before rendering, which has to put a unit on a bare number) and `FocusSummary` (the two measures
-  genuinely have different things to say). `digest.ts`, `correlate.ts` and `rhythm.ts` take a
-  `measure` but never branch on it — they hand it straight to `formatAmount` so a sentence can
-  carry a unit, which is that same last step and not a second code path.
+  do is compute two different numbers. The other exception is `formatAmount`, the last step
+  before rendering, which has to put a unit on a bare number.
 - **Every activity holds both axes; the sheet always shows both; `display` is the card's alone.**
   Storage never cared — completions and entries were always both allowed on any activity. So the
   activity sheet renders both the check-off grid and the timer for *every* activity, unconditionally;
@@ -27,8 +24,7 @@ These are the ones that look wrong until you know why. All are settled decisions
   only: which card the Activities list draws. **One choice, not two flags** — that list draws one
   card per activity, so the pair of booleans this replaced had a "both" state it could not honour,
   and in practice nothing read them: the list split on `measure`, so a card asked for as a timer
-  came out a heat map. Nothing outside that one screen reads `display`; Insights asks the records
-  instead, since any activity may hold intervals. `measure` is a separate thing: the
+  came out a heat map. Nothing outside that one screen reads `display`. `measure` is a separate thing: the
   *scored* axis — the one the single goal, the streak and the "total" are about, and the axis the
   sheet leads its layout with. The two are **decoupled**: a card can be a timer while the goal is
   scored on the check-off, which is why a habit card draws `gridAmounts` (the check-offs) rather
@@ -42,15 +38,18 @@ These are the ones that look wrong until you know why. All are settled decisions
 - **`HeatGrid` is for check-off activities only**, and takes a colour and a weekly target rather
   than an `Activity` so there is nothing in it to branch on. A contribution square is on or off,
   which throws away the quantity that is the whole point of a timed activity. Timed history lives
-  in the sheet's own entry list and the Insights trend. A timer card's body is
+  in the sheet's own entry list. A timer card's body is
   a large live readout instead, which is also what sets it apart from habit cards in the one list
   they share; the grid's default `stretch` evens the heights in a row, which is why there are no
   per-kind zones.
 - **An activity's history and its corrections live in its sheet**, not on a screen of their own.
-  `ActivitySheet` owns the entry-list draft state, so closing the sheet discards a half-typed
-  correction and no screen has to know one was in progress. The list is sliced from the year the
-  dashboard already read, which is why the same horizon bounds the list, the streak and the total.
-  There is deliberately no cross-activity history: that was a Log screen, and it was dropped.
+  `TimeSpent` owns its span, its position and the entry draft, so closing the sheet discards a
+  half-typed correction and puts the view back on today. It reads its own entries, one span at a
+  time, through `getEntriesForActivity`, rather than slicing the dashboard's year: that slice is
+  what used to stop the list a week or so back. Spans are `Span` in `lib/time.ts`, a `Period`
+  plus the year, which is a reading scale and never a goal period. A month's weeks are clipped to
+  the month (`slicesOf`) so the rows always add up to the header. There is deliberately no
+  cross-activity history: that was a Log screen, and it was dropped.
 - **Never write `null` to an indexed field.** `null` is not a valid IndexedDB key: a record with
   one silently disappears from that index, and `.equals(null)` throws. Open-ness and liveness use
   the numeric sentinels `OPEN_ENTRY_END` and `NOT_DELETED`. Booleans are not valid keys either,
@@ -83,7 +82,7 @@ These are the ones that look wrong until you know why. All are settled decisions
   `endedAt > rangeStart AND startedAt < rangeEnd`. "Entries that started inside the window"
   silently drops the sleep entry that ran 23:00→07:00.
 - **One week start, `WEEK_STARTS_ON` in `lib/time.ts`.** `weekWindow` and `weekGrid` both read it.
-  If they ever disagree, a shaded heat column scores a different week than the goals panel does.
+  If they ever disagree, a shaded heat column scores a different week than the goal line does.
 - **Timers are flat.** No timer runs inside another. Per-activity totals overlap freely and can
   exceed wall-clock; the union counts shared time once. The two numbers answer different
   questions — do not reconcile them.
@@ -92,42 +91,8 @@ These are the ones that look wrong until you know why. All are settled decisions
   separate. Conflating them is the easy mistake.
 - **The accounting window clamps to `now`.** Otherwise a fully-tracked morning reports 15h
   untracked at 09:00.
-- **A part period is never measured against a whole one; `lib/pace.ts` is the only comparison.**
-  Every delta on Insights used to read `current` against the closed period before it, so the first
-  six days of every week reported a collapse — "48h 37m down" on a Tuesday morning, four times over
-  in the breakdown alone — and the trend's mean line included the stub it was the baseline for.
-  `pace` pairs the same count of **closed days** on each side. A day is the finest amount
-  `dayAmounts` names, so a day still running is on neither side; on the day scale nothing has
-  closed and `comparison` is `null`, which callers render as *no delta at all* rather than a wrong
-  one. `leadingTotals` is the same rule for a rank: it cuts every past period to the same first N
-  days before placing this one among them. `onPace` asks for the closed days' worth and not the
-  day in progress, so "behind" means the period has already slipped rather than that it is early
-  in the morning. This governs *comparing one period against another* — the Trend and `Delta`
-  charts — and nothing loosens it. The `Pace` panel's owed number is a different thing: it is a
-  part measured against a *prorated part*, never a whole, so it is exempt without touching any of
-  the above.
-- **A panel that has nothing to say renders nothing, and that silence is load-bearing.**
-  `Highlights`, `WorthALook`, `Standing`'s rank row and `describeRhythm` all return null rather
-  than manufacture a finding, and the thresholds that make them do so are deliberate: a mover
-  needs a 30% swing at the week or month scale (a single day against a ten-day average is a coin
-  toss), a correlation needs five overlapping days and |r| ≥ 0.15, a rhythm needs every weekday
-  seen three times. A digest that always says four things is the furniture this screen was.
-  Two related traps, both hit and both fixed: a mover's baseline starts at the activity's **first
-  record**, since periods before it existed are not quiet periods, and `WhatGotDone` hides at the
-  day scale, where every row is 1 of 1 and a full bar means "goal met" everywhere else in the app.
-- **Targets are scored only at their own period.** A 10h/week target shows no goal on the day or
-  month scale. No pro-rating — *of the goal*. That is a rule about **scoring**: the `Goals` panel
-  refuses to say "you're 40% of a weekly goal" while looking at a Tuesday. It is not a rule about
-  **owing**. The `Pace` panel deliberately prorates the *owed* amount continuously (`expectedSoFar`
-  in `lib/owed.ts`): a 40h/week commitment three-and-a-half weeks in has earned 140h of debt, and
-  the tracked-vs-owed delta says so on every scale, all-time included. The two coexist because they
-  answer different questions — *is this goal met this period* vs *am I ahead of the running total* —
-  and only the second one is honestly cumulative. Duration goals only: a check-off's days-owed can
-  never be caught up, so it is not shown. The owe anchors at the activity's **first record** (the
-  same reason the mover baseline does — earlier periods did not exist), applies the *current* rate
-  retroactively (no goal history is stored, and the whole-DB-blob sync keeps it that way — a
-  `ponytail:` in `Pace`), and `all-time` is a reading `Scale`, never a `Period`, so it can never
-  become a settable goal.
+- **Targets are scored only at their own period.** A 10h/week target is scored on weeks and
+  nothing else. No pro-rating: a part period is never read as a fraction of a goal.
 - **A streak skips an in-progress period, unless it has already met its target** — then it counts
   immediately. Waiting for the period to close would mean ticking today never moves the number,
   which is the point of a contribution grid.

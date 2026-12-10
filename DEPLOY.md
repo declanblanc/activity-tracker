@@ -60,7 +60,7 @@ bothers you; it's a config line and no code change.
   "compatibility_date": "2026-08-03",
   "assets": {
     "directory": "./dist",
-    // BrowserRouter deep links (/insights, /activities) must serve the shell, not a 404.
+    // BrowserRouter deep links (/settings, /deleted) must serve the shell, not a 404.
     "not_found_handling": "single-page-application",
     // Without this, the SPA fallback above would swallow /api/* and return index.html.
     "run_worker_first": ["/api/*"]

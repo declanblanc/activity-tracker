@@ -369,10 +369,10 @@ export function CountCard({
  * A timed activity: one Start/Stop toggle, over a live readout.
  *
  * **No history grid.** A contribution square is on or off, so twenty minutes and six hours would
- * look identical; the history goes where magnitude survives — the stretch list in its own sheet
- * and the Insights trend. The body is a clock instead, which is also what sets
- * the card apart at a glance in a list it shares with habit cards. The header carries the goal
- * line a habit card's does, so the two say the same thing about progress in the same place.
+ * look identical; the history goes where magnitude survives — the stretch list in its own sheet.
+ * The body is a clock instead, which is also what sets the card apart at a glance in a list it
+ * shares with habit cards. The header carries the goal line a habit card's does, so the two say
+ * the same thing about progress in the same place.
  *
  * **No Pause.** There was one, beside a separate Stop, and the two wrote the same record: a closed
  * entry. All Pause kept was a device-local "block" spanning pauses that nothing went on to show,

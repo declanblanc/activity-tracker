@@ -1,5 +1,5 @@
 import type { Measure, Period } from '../data/types.ts'
-import type { TimeWindow } from './time.ts'
+import { dayWindow, type Span, type TimeWindow } from './time.ts'
 
 const MINUTE = 60 * 1000
 
@@ -64,30 +64,42 @@ export function thisPeriod(scale: Period): string {
   return { day: 'Today', week: 'This week', month: 'This month' }[scale]
 }
 
-/** `Fri, Jul 31`, `Jul 26 – Aug 1`, or `July 2026`. */
-export function periodLabel(window: TimeWindow, scale: Period): string {
-  const date = (at: number, options: Intl.DateTimeFormatOptions) =>
-    new Date(at).toLocaleDateString([], options)
-
-  if (scale === 'month') return date(window.start, { month: 'long', year: 'numeric' })
-  if (scale === 'day') return date(window.start, { weekday: 'short', month: 'short', day: 'numeric' })
-
-  const day = { month: 'short', day: 'numeric' } as const
-  // The window end is exclusive, so the label names the last day inside it.
-  return `${date(window.start, day)} – ${date(window.end - 1, day)}`
+/**
+ * A browsed span as the header over it names it: `Today`, `Yesterday`, `Tue, Dec 8`, `Dec 6 – 12`,
+ * `December 2026`, `2026`. A day or a week carries its year only when it is not this one.
+ */
+export function formatSpan(window: TimeWindow, span: Span, now: number): string {
+  const today = dayWindow(now)
+  if (span === 'day' && window.start === today.start) return 'Today'
+  if (span === 'day' && window.start === dayWindow(today.start - 1).start) return 'Yesterday'
+  if (span === 'month') {
+    return new Date(window.start).toLocaleDateString([], { month: 'long', year: 'numeric' })
+  }
+  if (span === 'year') return String(new Date(window.start).getFullYear())
+  const thisYear = new Date(window.start).getFullYear() === new Date(now).getFullYear()
+  return formatSlice(window, span, thisYear ? undefined : 'numeric')
 }
 
 /**
- * The short form that fits under a bar. A bare day number is ambiguous once the run of
- * weeks crosses a month, so a week is labelled by the month too; the axis drops whatever
- * does not fit and the tooltip carries the full range either way.
+ * One piece of a span, named without the year the header above it already says: `Sun, Dec 6`,
+ * `Dec 1 – 5`, `January`.
+ *
+ * A week is named by its own first and last day rather than as "week of", because inside a month
+ * it may have been clipped to fewer than seven.
  */
-export function tickLabel(window: TimeWindow, scale: Period): string {
-  const options: Intl.DateTimeFormatOptions =
-    scale === 'month'
-      ? { month: 'short' }
-      : scale === 'week'
-        ? { month: 'short', day: 'numeric' }
-        : { day: 'numeric' }
-  return new Date(window.start).toLocaleDateString([], options)
+export function formatSlice(window: TimeWindow, span: Span, year?: 'numeric'): string {
+  if (span === 'month') return new Date(window.start).toLocaleDateString([], { month: 'long' })
+  if (span === 'week') {
+    // `end - 1`: the window is half-open, and its end is the next week's first midnight.
+    return new Intl.DateTimeFormat([], { month: 'short', day: 'numeric', year }).formatRange(
+      window.start,
+      window.end - 1,
+    )
+  }
+  return new Date(window.start).toLocaleDateString([], {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year,
+  })
 }

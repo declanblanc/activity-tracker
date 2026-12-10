@@ -2,11 +2,13 @@ import {
   addDays,
   addMonths,
   addWeeks,
+  addYears,
   format,
   parse,
   startOfDay,
   startOfMonth,
   startOfWeek,
+  startOfYear,
 } from 'date-fns'
 import type { DateKey, Period } from '../data/types.ts'
 
@@ -98,6 +100,66 @@ const WINDOW: Record<Period, (at: number) => TimeWindow> = {
 /** The local period of `period` size containing `at`. */
 export function periodWindow(at: number, period: Period): TimeWindow {
   return WINDOW[period](at)
+}
+
+/**
+ * A scale for *reading* history: every `Period`, plus the year.
+ *
+ * Separate from `Period` because a year is never a goal period. A `Span` is only ever browsed, so
+ * nothing can store one as a target.
+ */
+export type Span = Period | 'year'
+
+/** The local calendar year containing `at`. */
+export function yearWindow(at: number): TimeWindow {
+  const yearStart = startOfYear(at)
+  return {
+    start: yearStart.getTime(),
+    end: addYears(yearStart, 1).getTime(),
+  }
+}
+
+/** The local span of `span` size containing `at`. */
+export function spanWindow(at: number, span: Span): TimeWindow {
+  return span === 'year' ? yearWindow(at) : periodWindow(at, span)
+}
+
+/** The next scale down: what a span is broken into, and what tapping one of those pieces opens. */
+export const FINER: Record<Span, Span | undefined> = {
+  year: 'month',
+  month: 'week',
+  week: 'day',
+  day: undefined,
+}
+
+/**
+ * `window` cut into spans one scale finer, oldest first. A day has none.
+ *
+ * Each piece is clipped to `window`, which matters for the one pair that does not nest: a month's
+ * weeks. The week of Nov 29 – Dec 5 appears in December as Dec 1 – 5, so the pieces always add
+ * up to the whole they were cut from.
+ */
+export function slicesOf(window: TimeWindow, span: Span): TimeWindow[] {
+  const finer = FINER[span]
+  if (!finer) return []
+  const slices: TimeWindow[] = []
+  for (let at = window.start; at < window.end; ) {
+    const slice = spanWindow(at, finer)
+    slices.push({ start: Math.max(slice.start, window.start), end: Math.min(slice.end, window.end) })
+    at = slice.end
+  }
+  return slices
+}
+
+/**
+ * An instant inside the span before (`-1`) or after (`1`) the one containing `at`.
+ *
+ * Stepped through the span's own edges rather than by a fixed length, so a month back from
+ * March 31 is in February and a day back across a DST change is still the day before.
+ */
+export function stepSpan(at: number, span: Span, direction: -1 | 1): number {
+  const window = spanWindow(at, span)
+  return direction < 0 ? spanWindow(window.start - 1, span).start : window.end
 }
 
 /**

@@ -102,8 +102,7 @@ export async function seedSampleData(now: number = Date.now()): Promise<SeedCoun
     else if (random() < 0.15) await check(meditate, daysAgo, false)
   }
 
-  // The timer the week's hours are about: a weekly target, several blocks a weekday, and the
-  // one activity heavy enough for the Insights trend to have a shape.
+  // The timer the week's hours are about: a weekly target and several blocks a weekday.
   const deepWork = await add({
     name: 'Deep work',
     description: 'Uninterrupted, no meetings.',
