@@ -12,8 +12,8 @@ import Settings from './screens/Settings.tsx'
 /**
  * Activities is the whole app; Settings and the deleted-activities list hang off it as errands.
  * There is no navigation chrome: with the Today and Insights tabs gone, a sidebar or bottom bar
- * held two destinations, one of them rarely visited. Settings is a cog in the Activities header,
- * and each errand screen links back.
+ * held two destinations, one of them rarely visited. Settings opens from a cog in the Activities
+ * header and closes back to it with an X in the same corner.
  */
 export default function App() {
   // `<main>` is the scroll container, so it is what a pull-to-refresh listens on.

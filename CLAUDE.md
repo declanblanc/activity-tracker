@@ -153,8 +153,8 @@ These are the ones that look wrong until you know why. All are settled decisions
   pull-to-refresh listens on, and it keeps the offline banner above the scroll rather than in it.
   Any screen taller than the viewport
   scrolls inside `<main>`; the `docked` toasts are fixed and do not notice. There is no
-  navigation chrome: Settings is a cog in the Activities header, and each screen it leads to
-  links back.
+  navigation chrome: Settings is a cog in the Activities header and closes with an X in the
+  same corner; Deleted activities links back to Settings.
 
 ## Conventions
 
