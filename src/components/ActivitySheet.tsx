@@ -299,7 +299,7 @@ function HistoryGrid({
  * One timed activity's recorded stretches, newest first — and the place they get corrected.
  *
  * This is what the Log screen used to be, narrowed to one activity. What that screen could do and
- * this cannot is show a past day across *every* activity at once; Today still does it for today.
+ * this cannot is show a past day across *every* activity at once.
  *
  * A plain reverse-chronological list rather than the Log's week stepper: a sheet is a glance, not
  * an archive.

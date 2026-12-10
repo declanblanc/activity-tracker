@@ -11,9 +11,8 @@ import { toInput, type Draft } from './entryDraft.ts'
  * Nothing is validated here: `saveEntry` is the trust boundary, and its messages are
  * written for the user. The form's only job is to render what it throws.
  *
- * It lives here rather than inside either caller because two places correct the record. An
- * activity's sheet opens it from a row in that activity's history; Today opens it from a bar on
- * the timeline, which is where a wrong entry is usually *noticed*.
+ * An activity's sheet opens it, from a row in that activity's history to correct the record or
+ * blank to add a forgotten one.
  */
 export default function EntryForm({
   draft,
