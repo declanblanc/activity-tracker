@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { Link, type LinkProps } from 'react-router'
 
 /**
  * The app's buttons, in one place.
@@ -87,5 +88,27 @@ export function IconButton({
     >
       {children}
     </button>
+  )
+}
+
+/**
+ * `IconButton`'s look on a link, for a control that goes somewhere rather than does something:
+ * the Settings cog is navigation, so it is an `<a>` the browser can open in a new tab.
+ */
+export function IconLink({
+  label,
+  variant = 'ghost',
+  className = '',
+  children,
+  ...rest
+}: Omit<LinkProps, 'aria-label'> & { label: string; variant?: Variant; children: ReactNode }) {
+  return (
+    <Link
+      aria-label={label}
+      className={`${ICON_BASE} size-11 shrink-0 ${VARIANTS[variant]} ${className}`}
+      {...rest}
+    >
+      {children}
+    </Link>
   )
 }

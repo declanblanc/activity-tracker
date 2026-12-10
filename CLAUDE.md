@@ -152,7 +152,9 @@ These are the ones that look wrong until you know why. All are settled decisions
 - **The app shell is `h-dvh` and `<main>` is the scroll container**, not the document. That is what
   pull-to-refresh listens on, and it keeps the offline banner above the scroll rather than in it.
   Any screen taller than the viewport
-  scrolls inside `<main>`; the tab bar and the `docked` toasts are fixed and do not notice.
+  scrolls inside `<main>`; the `docked` toasts are fixed and do not notice. There is no
+  navigation chrome: Settings is a cog in the Activities header, and each screen it leads to
+  links back.
 
 ## Conventions
 

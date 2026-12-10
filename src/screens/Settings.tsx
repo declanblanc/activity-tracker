@@ -148,7 +148,10 @@ export default function Settings() {
   return (
     // Mostly explanatory prose, so it is capped at a readable line length.
     <section className="screen-pad mx-auto w-full max-w-2xl">
-      <h1 className="text-xl font-semibold text-ink">Settings</h1>
+      <Link to="/" className="focus-ring text-sm text-accent-ink">
+        ← Activities
+      </Link>
+      <h1 className="mt-2 text-xl font-semibold text-ink">Settings</h1>
 
       <Section title="Data">
         <p className="text-sm text-ink-muted">

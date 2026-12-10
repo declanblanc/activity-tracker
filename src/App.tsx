@@ -1,6 +1,5 @@
-import { LayoutGrid, Settings2 } from 'lucide-react'
-import { useCallback, useRef, type ComponentType, type ReactElement } from 'react'
-import { NavLink, Route, Routes } from 'react-router'
+import { useCallback, useRef } from 'react'
+import { Link, Route, Routes } from 'react-router'
 import ForgottenPrompt from './components/ForgottenPrompt.tsx'
 import PullToRefresh from './components/PullToRefresh.tsx'
 import SyncAgent from './components/SyncAgent.tsx'
@@ -11,32 +10,10 @@ import DeletedActivities from './screens/DeletedActivities.tsx'
 import Settings from './screens/Settings.tsx'
 
 /**
- * The two screens, in tab order. One list drives both the routes and the nav.
- *
- * Home is "Activities" rather than "Tracker": it holds everything now, checked off or timed, so
- * naming it after the timer half would be a lie about two thirds of the cards on it.
- *
- * There is no Log tab. A per-activity history reads better inside that activity's own sheet, and a
- * screen of its own listing the same entries another way was not worth a tab.
- */
-const SCREENS: {
-  path: string
-  label: string
-  Icon: ComponentType<{ className?: string }>
-  element?: ReactElement
-}[] = [
-  { path: '/', label: 'Activities', Icon: LayoutGrid, element: <Activities /> },
-  { path: '/settings', label: 'Settings', Icon: Settings2, element: <Settings /> },
-]
-
-/**
- * Phone and desktop differ only in where the navigation sits: a thumb-reachable bar pinned to
- * the bottom edge, or a sidebar down the left. Exactly one of the two is rendered at any width —
- * `display: none` keeps the other out of the accessibility tree as well as off the screen, so
- * nothing is announced twice.
- *
- * The sidebar wins over a top bar because vertical space is the scarce resource on a laptop;
- * horizontal space is the surplus one.
+ * Activities is the whole app; Settings and the deleted-activities list hang off it as errands.
+ * There is no navigation chrome: with the Today and Insights tabs gone, a sidebar or bottom bar
+ * held two destinations, one of them rarely visited. Settings is a cog in the Activities header,
+ * and each errand screen links back.
  */
 export default function App() {
   // `<main>` is the scroll container, so it is what a pull-to-refresh listens on.
@@ -55,38 +32,29 @@ export default function App() {
 
   return (
     // `h-dvh` and not `min-h-dvh`: the shell is pinned to the viewport and scrolling happens inside
-    // `<main>`, which is what pull-to-refresh listens on. The tab bar and the toasts are fixed, so
-    // nothing else notices.
-    <div className="flex h-dvh flex-col overflow-hidden bg-canvas md:flex-row">
-      <Sidebar />
-      {/* `min-w-0` so a wide child cannot push the flex row past the viewport
-          instead of shrinking. `clear-nav` leaves room for the bottom bar and the home indicator
-          beneath it, and collapses at `md` where neither exists. */}
-      {/* The column puts the offline banner above the scroll rather than inside it, so it stays put
-          while `<main>` scrolls; `min-h-0` lets `<main>` shrink to the height left over. */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* Runs sync on whichever screen the app opens on, and draws the offline banner. */}
-        <SyncAgent />
-        {/* `relative` anchors the pull-to-refresh indicator to the top of the scroll area;
-            `overscroll-y-contain` stops the browser's own pull-to-refresh from firing on top of it. */}
-        <main
-          ref={mainRef}
-          className="clear-nav relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
-        >
-          <PullToRefresh scrollRef={mainRef} onRefresh={refresh}>
-            <Routes>
-              {SCREENS.map(({ path, element }) => (
-                <Route key={path} path={path} element={element} />
-              ))}
-              {/* Reached from Settings, not the tab bar: recovering a deleted activity is a rare
-                  errand and does not earn a tab. */}
-              <Route path="/deleted" element={<DeletedActivities />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </PullToRefresh>
-        </main>
-      </div>
-      <BottomBar />
+    // `<main>`, which is what pull-to-refresh listens on. The toasts are fixed, so they do not
+    // notice. The column puts the offline banner above the scroll rather than inside it, so it
+    // stays put while `<main>` scrolls; `min-h-0` lets `<main>` shrink to the height left over.
+    <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
+      {/* Runs sync on whichever screen the app opens on, and draws the offline banner. */}
+      <SyncAgent />
+      {/* `relative` anchors the pull-to-refresh indicator to the top of the scroll area;
+          `overscroll-y-contain` stops the browser's own pull-to-refresh from firing on top of it. */}
+      <main
+        ref={mainRef}
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+      >
+        <PullToRefresh scrollRef={mainRef} onRefresh={refresh}>
+          <Routes>
+            <Route path="/" element={<Activities />} />
+            {/* Reached from the cog in the Activities header. */}
+            <Route path="/settings" element={<Settings />} />
+            {/* Reached from Settings: recovering a deleted activity is a rare errand. */}
+            <Route path="/deleted" element={<DeletedActivities />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </PullToRefresh>
+      </main>
       {/* Mounted here, not on a screen: a forgotten timer is worth raising whichever screen the
           app happens to open on. */}
       <ForgottenPrompt />
@@ -99,74 +67,11 @@ function NotFound() {
     <section className="screen-pad mx-auto w-full max-w-3xl">
       <h1 className="text-xl font-semibold text-ink">Not found</h1>
       <p className="mt-2 text-sm text-ink-muted">
-        That page does not exist. Everything lives behind the two tabs.
+        That page does not exist.{' '}
+        <Link to="/" className="focus-ring text-accent-ink">
+          Back to activities
+        </Link>
       </p>
     </section>
-  )
-}
-
-/** Desktop navigation: icon and label, pinned beside the content for the whole scroll. */
-function Sidebar() {
-  return (
-    <nav
-      aria-label="Main"
-      className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3 md:flex"
-    >
-      <p className="px-3 pt-2 pb-4 text-sm font-semibold tracking-wide text-ink-muted uppercase">
-        Activity Tracker
-      </p>
-      {SCREENS.map(({ path, label, Icon }) => (
-        <NavLink
-          key={path}
-          to={path}
-          end
-          className={({ isActive }) =>
-            `focus-ring flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-              isActive
-                ? 'bg-raised text-accent-ink'
-                : 'text-ink-muted hover:bg-raised/50 hover:text-ink'
-            }`
-          }
-        >
-          <Icon className="size-5 shrink-0" />
-          {label}
-        </NavLink>
-      ))}
-    </nav>
-  )
-}
-
-/**
- * Phone navigation: two tabs across the bottom edge, above the home indicator.
- *
- * The labels are visible rather than `aria-label`-only. The icons alone left several of the
- * destinations as guesswork. The visible text is also the accessible name now, so there are no
- * longer two of those to keep in agreement.
- */
-function BottomBar() {
-  return (
-    <nav
-      aria-label="Main"
-      // `z-20` above any sticky heading a screen of its own sets at `z-10`, which would otherwise
-      // scroll out over the top of the tab bar.
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 border-t border-line bg-surface md:hidden"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-    >
-      {SCREENS.map(({ path, label, Icon }) => (
-        <NavLink
-          key={path}
-          to={path}
-          end
-          className={({ isActive }) =>
-            `focus-ring flex h-16 flex-col items-center justify-center gap-1 ${
-              isActive ? 'text-accent-ink' : 'text-ink-muted'
-            }`
-          }
-        >
-          <Icon className="size-5 shrink-0" aria-hidden />
-          <span className="text-2xs leading-none font-medium">{label}</span>
-        </NavLink>
-      ))}
-    </nav>
   )
 }

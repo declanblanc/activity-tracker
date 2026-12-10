@@ -331,46 +331,36 @@ html {
  * Safe-area handling used to be one line — the bottom inset on the tab bar — so in
  * standalone iOS every screen's title sat under the status bar, and a landscape notch
  * clipped the left edge. The insets belong in the one place every screen already asks
- * for padding, not in five `style` attributes.
- *
- * No bottom inset here: below `md` the tab bar owns the bottom edge and applies its own,
- * and above `md` there is nothing down there to avoid.
+ * for padding, not in five `style` attributes. The bottom inset keeps the last card clear
+ * of the home indicator now that no tab bar sits there to absorb it.
  */
 @utility screen-pad {
-  padding-block: calc(env(safe-area-inset-top) + --spacing(4)) --spacing(4);
+  padding-block: calc(env(safe-area-inset-top) + --spacing(4))
+    calc(env(safe-area-inset-bottom) + --spacing(4));
   padding-inline: calc(env(safe-area-inset-left) + --spacing(4))
     calc(env(safe-area-inset-right) + --spacing(4));
 
   @variant md {
-    padding-block: calc(env(safe-area-inset-top) + --spacing(6)) --spacing(6);
+    padding-block: calc(env(safe-area-inset-top) + --spacing(6))
+      calc(env(safe-area-inset-bottom) + --spacing(6));
     padding-inline: calc(env(safe-area-inset-left) + --spacing(6))
       calc(env(safe-area-inset-right) + --spacing(6));
   }
 }
 
-/** Room at the foot of the scroll for the tab bar and the home indicator under it. */
-@utility clear-nav {
-  padding-bottom: calc(--spacing(16) + env(safe-area-inset-bottom));
-
-  @variant md {
-    padding-bottom: 0;
-  }
-}
-
 /**
  * A transient bar pinned to the bottom edge — the toast and the update notice, which
- * were byte-identical class strings but for their fill, and both of which sat partly
- * under the tab bar and the home indicator.
+ * were byte-identical class strings but for their fill.
  *
- * On a phone it spans the width above the tab bar; on desktop that bar is gone and the
- * sidebar owns the left edge, so it tucks into the bottom-right corner.
+ * On a phone it spans the width above the home indicator; on desktop it tucks into the
+ * bottom-right corner.
  */
 @utility docked {
   position: fixed;
-  /* Above the tab bar, which is `z-20`, because these sit against it. */
+  /* Above any sticky heading a screen sets. */
   z-index: 30;
   inset-inline: --spacing(2);
-  bottom: calc(--spacing(16) + env(safe-area-inset-bottom));
+  bottom: calc(--spacing(2) + env(safe-area-inset-bottom));
 
   @variant md {
     inset-inline: auto --spacing(4);

@@ -16,13 +16,13 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowUpDown, LayoutGrid, Plus, Rows3 } from 'lucide-react'
+import { ArrowUpDown, LayoutGrid, Plus, Rows3, SettingsIcon } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import ActivityForm from '../components/ActivityForm.tsx'
 import { blankDraft, draftFrom, toInput, type Draft } from '../components/activityDraft.ts'
 import { CountCard, DurationCard } from '../components/ActivityCard.tsx'
 import ActivitySheet from '../components/ActivitySheet.tsx'
-import Button from '../components/ui/Button.tsx'
+import Button, { IconLink } from '../components/ui/Button.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
 import Toast from '../components/ui/Toast.tsx'
@@ -353,6 +353,10 @@ export default function Activities() {
             <Plus className="size-4" aria-hidden />
             <span className="sr-only sm:not-sr-only">Add activity</span>
           </Button>
+          {/* Settings is an errand, not a place: a cog rather than a tab bar holding two tabs. */}
+          <IconLink to="/settings" label="Settings">
+            <SettingsIcon className="size-5" aria-hidden />
+          </IconLink>
         </div>
       </header>
 
