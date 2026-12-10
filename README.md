@@ -60,22 +60,19 @@ So "3 days of 5 this week" and "2h 45m of 4h today" go through exactly the same 
 
 What is *not* shared is how history gets drawn, and deliberately so. A check-off activity gets the
 contribution grid, which answers "on which days did this happen". A timed one gets its time spent
-by day, week, month or year, and the Today timeline, both of which can show *how much* — a square
+by day, week, month or year, which can show *how much* — a square
 that is merely on or off would make twenty minutes and six hours look identical.
 
-## The three screens
+## The two screens
 
 - **Activities** — every activity as a card. Check-offs carry a tick and a grid; timers carry
   a start/stop toggle and a live reading. Tapping a card's name opens its **sheet**, which is where
   that activity's history, streaks, goal, and its recorded stretches live.
-- **Today** — one day as a vertical timeline, overlapping timers packed into lanes, drawn to fit the
-  screen so the shape of the day needs no scrolling. Tap a bar to correct it; tap empty space before
-  now to write down a stretch that started there.
 - **Settings** — export, import, update check.
 
 There is no separate log screen. An activity's sheet shows its time spent over any day, week, month
-or year, and a day lists its stretches, each of which opens the form that corrects it. The trade-off is that there is no one place
-showing every activity's stretches for an arbitrary past day — Today does it for today.
+or year, and a day lists its stretches, each of which opens the form that corrects it. The
+trade-off is that there is no one place showing every activity's stretches for a given day.
 
 ## Where the data lives
 

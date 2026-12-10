@@ -4,7 +4,7 @@
  * A delete only tombstones the row — its entries and check-offs are left intact — so restoring
  * one is a single field flip that brings the whole history back. This is the only place that
  * flip lives; it is reached from Settings rather than the tab bar, because recovering a deleted
- * activity is a rare errand and does not earn a fifth tab.
+ * activity is a rare errand and does not earn a fourth tab.
  */
 import { useLiveQuery } from 'dexie-react-hooks'
 import { RotateCcw, Trash2 } from 'lucide-react'

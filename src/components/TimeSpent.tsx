@@ -41,7 +41,7 @@ const PAST_DAY_DEFAULT_END = 13 * 60 * 60 * 1000
  *
  * Reads its own entries, one span's worth, rather than slicing the dashboard's year: that year is
  * exactly the bound this replaced. A stretch that crosses midnight is clipped to each day it
- * touches, so a day's total here is the total Today showed for it.
+ * touches, so a day's total counts only the part of it that fell on that day.
  *
  * Scale, position and any half-typed correction are component state: the sheet unmounts when it
  * closes, which is what puts the view back on today next time.

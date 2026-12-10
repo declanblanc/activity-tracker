@@ -88,7 +88,7 @@
 
   /**
    * The one step below `text-xs`, and the floor. Nav labels, an hour gutter, a section
-   * heading. Its existence is what makes the `text-[10px]` the timeline was using
+   * heading. Its existence is what makes a stray `text-[10px]`
    * reviewable as a mistake rather than as taste.
    */
   --text-2xs: 0.6875rem;
