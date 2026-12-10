@@ -349,18 +349,31 @@ html {
 }
 
 /**
+ * The phone's floating add button, pinned to the bottom-right corner of the view. Size,
+ * fill and `md:hidden` are on the element; this is only where it sits, which `docked`
+ * below has to know to clear it.
+ */
+@utility fab {
+  position: fixed;
+  z-index: 30;
+  right: calc(--spacing(4) + env(safe-area-inset-right));
+  bottom: calc(--spacing(4) + env(safe-area-inset-bottom));
+}
+
+/**
  * A transient bar pinned to the bottom edge — the toast and the update notice, which
  * were byte-identical class strings but for their fill.
  *
- * On a phone it spans the width above the home indicator; on desktop it tucks into the
- * bottom-right corner.
+ * On a phone it spans the width, lifted clear of the floating add button (`fab`, 56px
+ * tall, 16px up) so a toast's action never lands on top of it; on desktop that button is
+ * gone and it tucks into the bottom-right corner.
  */
 @utility docked {
   position: fixed;
   /* Above any sticky heading a screen sets. */
   z-index: 30;
   inset-inline: --spacing(2);
-  bottom: calc(--spacing(2) + env(safe-area-inset-bottom));
+  bottom: calc(--spacing(4) + --spacing(14) + --spacing(3) + env(safe-area-inset-bottom));
 
   @variant md {
     inset-inline: auto --spacing(4);
