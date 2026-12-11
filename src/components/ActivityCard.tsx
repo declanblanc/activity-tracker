@@ -8,13 +8,12 @@ import {
 } from 'react'
 import type { Activity, DateKey } from '../data/types.ts'
 import { targetAt } from '../lib/accounting/goals.ts'
+import { HISTORY_WEEKS } from '../lib/activityStats.ts'
 import { isChecked } from '../lib/days.ts'
 import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
 import { shiftKey } from '../lib/time.ts'
 import { DaySquare, HeatGrid } from './HeatGrid.tsx'
 import { TimerReadout } from './TimerReading.tsx'
-
-const CARD_MAX_WEEKS = 26
 
 function useFittingWeeks(max: number) {
   const [weeks, setWeeks] = useState(max)
@@ -169,7 +168,7 @@ export function CountCard({
 }) {
   const { activity } = shared
   const doneToday = isChecked(amounts, today)
-  const [strip, weeks] = useFittingWeeks(CARD_MAX_WEEKS)
+  const [strip, weeks] = useFittingWeeks(HISTORY_WEEKS)
   const round = roundAction(compact)
 
   return (
@@ -219,6 +218,7 @@ export function CountCard({
             amounts={amounts}
             today={today}
             weeks={weeks}
+            fillWidth
             // Days only: a duration target is milliseconds, which no column of squares can score.
             weeklyTarget={
               activity.measure === 'count' ? (targetAt(activity, 'week') ?? undefined) : undefined

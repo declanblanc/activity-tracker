@@ -13,11 +13,21 @@ type Props = {
   weeks: number
   /** Absent for an every-day activity, which never shades a column. */
   weeklyTarget?: number
+  /** Spread the sub-column remainder across the gaps so the grid ends flush with its container. */
+  fillWidth?: boolean
   onDayActivate?: (day: DateKey) => void
 }
 
 /** Check-off activities only: takes a colour and target rather than an `Activity`, so there is no `measure` to branch on. */
-export function HeatGrid({ color, amounts, today, weeks, weeklyTarget, onDayActivate }: Props) {
+export function HeatGrid({
+  color,
+  amounts,
+  today,
+  weeks,
+  weeklyTarget,
+  fillWidth = false,
+  onDayActivate,
+}: Props) {
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
 
@@ -47,6 +57,7 @@ export function HeatGrid({ color, amounts, today, weeks, weeklyTarget, onDayActi
     gridTemplateRows: `repeat(7, ${SQUARE}px)`,
     gridAutoColumns: `${SQUARE}px`,
     gap: `${GAP}px`,
+    justifyContent: fillWidth ? 'space-between' : undefined,
     '--activity': color,
   } as CSSProperties
 
