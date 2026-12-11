@@ -1,4 +1,4 @@
-import { parseKey, toDateTimeInput } from '../lib/time.ts'
+import { dateKey, formatTimestamp, parseKey } from '../lib/time.ts'
 import { db } from './db.ts'
 import { getOpenEntries } from './entries.ts'
 import {
@@ -92,9 +92,9 @@ export async function exportCsv(): Promise<string> {
       cells: [
         nameOf(entry.activityId),
         'duration' satisfies Measure,
-        localTimestamp(entry.startedAt).slice(0, 10),
-        localTimestamp(entry.startedAt),
-        running ? '' : localTimestamp(entry.endedAt),
+        dateKey(entry.startedAt),
+        formatTimestamp(entry.startedAt),
+        running ? '' : formatTimestamp(entry.endedAt),
         running ? '' : String(Math.round((entry.endedAt - entry.startedAt) / 60_000)),
         entry.note ?? '',
       ],
@@ -114,8 +114,6 @@ export async function exportCsv(): Promise<string> {
 
   return [CSV_COLUMNS.join(','), ...rows].join('\n')
 }
-
-const localTimestamp = (at: number) => toDateTimeInput(at).replace('T', ' ')
 
 export function escapeCsv(field: string): string {
   if (!/[",\n\r]/.test(field)) return field
