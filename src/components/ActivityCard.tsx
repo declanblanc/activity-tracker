@@ -115,7 +115,7 @@ function CardShell({
         style={{ '--activity': activity.color } as CSSProperties}
         className={`flex h-full flex-col rounded-2xl ${compact ? 'p-2.5' : 'p-4'} ${running ? 'activity-tint activity-rail' : ''}`}
       >
-        <div className="flex items-start gap-3">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onOpen}
@@ -123,7 +123,7 @@ function CardShell({
           >
             <span
               aria-hidden
-              className={`flex ${compact ? 'size-6' : 'size-8'} shrink-0 items-center justify-center rounded-full text-sm ${
+              className={`flex ${compact ? 'size-7 text-sm' : 'size-10 text-lg'} shrink-0 items-center justify-center rounded-full ${
                 running ? 'activity-live' : ''
               }`}
               style={{ backgroundColor: activity.color }}
@@ -131,7 +131,11 @@ function CardShell({
               {activity.icon}
             </span>
             <span className="min-w-0">
-              <span className="block truncate font-semibold text-ink transition-colors group-hover:text-accent-ink">
+              <span
+                className={`block truncate font-bold text-ink transition-colors group-hover:text-accent-ink ${
+                  compact ? 'text-base' : 'text-xl'
+                }`}
+              >
                 {activity.name}
                 {running && <span className="sr-only"> — timer running</span>}
               </span>
