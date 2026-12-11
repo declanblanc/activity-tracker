@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   getActivities,
   getDeletedActivities,
@@ -184,11 +184,17 @@ describe('softDeleteActivity', () => {
 })
 
 describe('getDeletedActivities and restoreActivity', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('lists only deleted activities, most-recently-deleted first', async () => {
     const live = await create({ name: 'Sleeping' })
     const first = await create({ name: 'Deep Work' })
     const second = await create({ name: 'Exercise' })
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000)
     await softDeleteActivity(first.id)
+    now.mockReturnValue(2_000)
     await softDeleteActivity(second.id)
 
     const deleted = await getDeletedActivities()
