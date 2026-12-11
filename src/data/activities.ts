@@ -9,7 +9,7 @@ import {
   type Period,
 } from './types.ts'
 
-// ponytail: `month: 31` lets "31 days in February" through; fix by scoring against the month's real length at read time.
+// `month: 31` lets "31 days in February" through; fix by scoring against the month's real length at read time.
 const MAX_COUNT_TARGET: Record<Period, number> = { day: 1, week: 7, month: 31 }
 
 export async function getActivities(includeArchived = false): Promise<Activity[]> {
@@ -105,7 +105,7 @@ export async function reorderActivities(orderedIds: string[]): Promise<void> {
   })
 }
 
-// ponytail: sortOrder is an append counter and reordering renumbers the list; use fractional keys only at larger sizes.
+// `sortOrder` is an append counter and reordering renumbers the list; use fractional keys only at larger sizes.
 async function nextSortOrder(): Promise<number> {
   const last = await db.activities.orderBy('sortOrder').last()
   return last ? last.sortOrder + 1 : 0

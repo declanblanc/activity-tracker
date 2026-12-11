@@ -107,7 +107,7 @@ export default function EntryForm({
 }
 
 function confirmDelete(id: string, onDeleted: () => void) {
-  // ponytail: window.confirm, as on the Activities screen; a delete is rare enough not to style.
+  // Native confirm: a delete is rare enough not to style.
   if (confirm('Delete this entry? Totals will stop counting it.')) {
     void softDeleteEntry(id).then(onDeleted)
   }

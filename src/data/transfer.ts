@@ -73,7 +73,7 @@ const CSV_COLUMNS = [
 ] as const
 
 // Times are local: UTC would shift late-evening entries into tomorrow. A running entry has no end or duration.
-// ponytail: one table for both measures, so check-off rows leave the interval columns blank; filter on `measure`.
+// One table for both measures, so check-off rows leave the interval columns blank; filter on `measure`.
 export async function exportCsv(): Promise<string> {
   const [activities, entries, completions] = await Promise.all([
     db.activities.toArray(),
@@ -132,7 +132,7 @@ export function winner<T extends { id: string; updatedAt: number }>(local: T, re
 export type ImportResult = { activities: number; entries: number; completions: number }
 
 // Validates the whole file before one transaction, so a bad file leaves the database untouched.
-// ponytail: the invariant check reads the entries table whole (a few MB); if slow, count via the `endedAt` index.
+// The invariant check reads the entries table whole (a few MB); if slow, count via the `endedAt` index.
 export async function importJson(text: string): Promise<ImportResult> {
   const file = parseTransferFile(text)
 
@@ -159,7 +159,7 @@ export async function importJson(text: string): Promise<ImportResult> {
 }
 
 // Overwrites instead of merging, restamping every record so the backup beats newer tombstones, here and on sync.
-// ponytail: a record only in the cloud still returns on the next sync (union merge). Tombstoning records the file omits would close it.
+// A record only in the cloud still returns on the next sync (union merge). Tombstoning records the file omits would close it.
 export async function restoreJson(text: string): Promise<ImportResult> {
   const file = parseTransferFile(text)
   const now = Date.now()

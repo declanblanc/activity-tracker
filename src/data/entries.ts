@@ -16,7 +16,7 @@ export async function getOpenEntries(): Promise<Entry[]> {
 
 // Intersects the window: `endedAt > rangeStart AND startedAt < rangeEnd`. Anchoring on `startedAt`
 // would drop an entry that began before the window (23:00 to 07:00).
-// ponytail: the `endedAt` range scans every entry since `rangeStart`; fine at ~18k entries/year. If slow, add a `[deletedAt+endedAt]` index.
+// The `endedAt` range scans every entry since `rangeStart`; fine at ~18k entries/year. If slow, add a `[deletedAt+endedAt]` index.
 export async function getEntriesInRange(rangeStart: number, rangeEnd: number): Promise<Entry[]> {
   const candidates = await db.entries.where('endedAt').above(rangeStart).toArray()
   return candidates

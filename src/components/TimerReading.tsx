@@ -7,7 +7,7 @@ export function TimerReading({
   todayTotal,
 }: {
   startedAt?: number
-  /** ponytail: arrives on the screen's slower tick, so a running timer can read up to 30s behind ("0m today" in the first half-minute). Pass the screen's `now` down if that grates. */
+  /** Arrives on the screen's slower tick, so a running timer can read up to 30s behind ("0m today" in the first half-minute). Pass the screen's `now` down if that grates. */
   todayTotal: number
 }) {
   const now = useNow(1000)

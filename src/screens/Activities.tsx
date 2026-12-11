@@ -62,7 +62,7 @@ import { useToday } from '../lib/useToday.ts'
 const TOAST_FOR = 6000
 
 /**
- * ponytail: one read of a year of entries, one pass for every strip, streak and total. Ceiling: a streak
+ * One read of a year of entries, one pass for every strip, streak and total. Ceiling: a streak
  * longer than a year reads as a year, and a timed "total" is a year's. Upgrade: a per-day rollup table keyed `[activityId+day]`.
  */
 const HISTORY_WEEKS = 53
