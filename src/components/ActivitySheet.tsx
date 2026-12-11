@@ -61,7 +61,8 @@ export default function ActivitySheet({
   const activateDay = (day: DateKey) => setDayNote(onDayActivate(day))
 
   const running = startedAt !== undefined
-  const streakUnit = activity.targetPeriod === 'week' ? 'weeks' : 'days'
+  const streakPeriod = activity.targetPeriod ?? 'day'
+  const streakUnit = (count: number) => (count === 1 ? streakPeriod : `${streakPeriod}s`)
   const counted = activity.measure === 'count'
 
   const history = (
@@ -120,8 +121,8 @@ export default function ActivitySheet({
       )}
 
       <dl className="mt-5 grid grid-cols-3 gap-2">
-        <Stat label="Current streak" value={streak} unit={streakUnit} />
-        <Stat label="Longest streak" value={longest} unit={streakUnit} />
+        <Stat label="Current streak" value={streak} unit={streakUnit(streak)} />
+        <Stat label="Longest streak" value={longest} unit={streakUnit(longest)} />
         <TotalStat activity={activity} total={total} />
       </dl>
 
