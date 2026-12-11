@@ -12,7 +12,9 @@ import {
   winner,
   type TransferFile,
 } from './transfer.ts'
-import { activity, clearDatabase, completion, entry, HOUR, T0 } from './testing.ts'
+import { HOUR } from '../lib/time.ts'
+import { activity, completion, entry, T0 } from '../testing.ts'
+import { clearDatabase } from './testing.ts'
 import { NOT_DELETED, OPEN_ENTRY_END, completionId } from './types.ts'
 
 const parseExport = async () => JSON.parse(await exportJson()) as TransferFile

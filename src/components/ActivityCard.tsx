@@ -11,9 +11,8 @@ import { targetAt } from '../lib/accounting/goals.ts'
 import { isChecked } from '../lib/days.ts'
 import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
 import { shiftKey } from '../lib/time.ts'
-import { activityVars } from './activityVars.ts'
 import { DaySquare, HeatGrid } from './HeatGrid.tsx'
-import { TimerReadout } from './TimerText.tsx'
+import { TimerReadout } from './TimerReading.tsx'
 
 const CARD_MAX_WEEKS = 26
 
@@ -59,7 +58,10 @@ function WeekStrip({
   )
 
   return (
-    <div className="mt-2 flex" style={{ ...activityVars(color), gap: `${GAP}px` }}>
+    <div
+      className="mt-2 flex"
+      style={{ '--activity': color, gap: `${GAP}px` } as CSSProperties}
+    >
       {days.map((day) => (
         <DaySquare
           key={day}
@@ -105,7 +107,7 @@ function CardShell({
     // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
     <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
       <div
-        style={activityVars(activity.color)}
+        style={{ '--activity': activity.color } as CSSProperties}
         className={`flex h-full flex-col rounded-2xl ${compact ? 'p-2.5' : 'p-4'} ${running ? 'activity-tint activity-rail' : ''}`}
       >
         <div className="flex items-center gap-3">

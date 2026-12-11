@@ -4,9 +4,6 @@ import { saveEntry, softDeleteEntry } from '../data/entries.ts'
 import type { Activity } from '../data/types.ts'
 import { toInput, type Draft } from './entryDraft.ts'
 
-const LABEL = 'flex flex-col gap-1 text-sm text-ink-soft'
-const FIELD = 'rounded-lg bg-canvas px-3 py-2 text-base text-ink'
-
 export default function EntryForm({
   draft,
   activities,
@@ -41,12 +38,12 @@ export default function EntryForm({
       }}
       className={`flex flex-col gap-3 ${className}`}
     >
-      <label className={LABEL}>
+      <label className="flex flex-col gap-1 text-sm text-ink-soft">
         Activity
         <select
           value={draft.activityId}
           onChange={(event) => set({ activityId: event.target.value })}
-          className={FIELD}
+          className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         >
           <option value="">Choose an activity…</option>
           {activities.map((activity) => (
@@ -58,23 +55,23 @@ export default function EntryForm({
         </select>
       </label>
 
-      <label className={LABEL}>
+      <label className="flex flex-col gap-1 text-sm text-ink-soft">
         Start
         <input
           type="datetime-local"
           value={draft.start}
           onChange={(event) => set({ start: event.target.value })}
-          className={FIELD}
+          className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         />
       </label>
 
-      <label className={LABEL}>
+      <label className="flex flex-col gap-1 text-sm text-ink-soft">
         End
         <input
           type="datetime-local"
           value={draft.end}
           onChange={(event) => set({ end: event.target.value })}
-          className={FIELD}
+          className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         />
         {draft.wasOpen && (
           <span className="text-xs text-ink-muted">
@@ -83,13 +80,13 @@ export default function EntryForm({
         )}
       </label>
 
-      <label className={LABEL}>
+      <label className="flex flex-col gap-1 text-sm text-ink-soft">
         Note
         <input
           value={draft.note}
           onChange={(event) => set({ note: event.target.value })}
           placeholder="optional"
-          className={FIELD}
+          className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         />
       </label>
 

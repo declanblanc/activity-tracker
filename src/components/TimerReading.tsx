@@ -2,7 +2,7 @@ import { formatDuration, formatElapsed } from '../lib/format.ts'
 import { useNow } from '../lib/useNow.ts'
 
 /** Owns the once-a-second tick, so the screen does not re-render every card each second. */
-export function TimerSummary({
+export function TimerReading({
   startedAt,
   todayTotal,
 }: {

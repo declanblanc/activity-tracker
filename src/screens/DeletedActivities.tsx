@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { RotateCcw, Trash2 } from 'lucide-react'
+import { type CSSProperties } from 'react'
 import { Link } from 'react-router'
-import { activityVars } from '../components/activityVars.ts'
 import Button from '../components/ui/Button.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import { getDeletedActivities, restoreActivity } from '../data/activities.ts'
@@ -30,7 +30,7 @@ export default function DeletedActivities() {
             <li
               key={activity.id}
               className="panel flex items-center gap-3 p-3"
-              style={activityVars(activity.color)}
+              style={{ '--activity': activity.color } as CSSProperties}
             >
               <span aria-hidden className="size-3 shrink-0 rounded-full bg-[var(--activity)]" />
               <div className="min-w-0 flex-1">

@@ -3,7 +3,6 @@ import type { DateKey } from '../data/types.ts'
 import { isChecked } from '../lib/days.ts'
 import { columnTotals, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
 import { formatKey } from '../lib/time.ts'
-import { activityVars } from './activityVars.ts'
 
 type DayCredit = 'none' | 'partial' | 'full'
 
@@ -42,14 +41,14 @@ export function HeatGrid({ color, amounts, today, weeks, weeklyTarget, onDayActi
     return () => observer.disconnect()
   }, [weeks])
 
-  const gridStyle: CSSProperties = {
+  const gridStyle = {
     display: 'grid',
     gridAutoFlow: 'column',
     gridTemplateRows: `repeat(7, ${SQUARE}px)`,
     gridAutoColumns: `${SQUARE}px`,
     gap: `${GAP}px`,
-    ...activityVars(color),
-  }
+    '--activity': color,
+  } as CSSProperties
 
   return (
     <div ref={scroller} className="overflow-x-auto overscroll-x-contain py-0.5">

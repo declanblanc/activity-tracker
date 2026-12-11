@@ -14,15 +14,15 @@ import {
 } from '../data/transfer.ts'
 import { formatTimestamp, todayKey } from '../lib/time.ts'
 
-type SectionKey = 'data' | 'app' | 'sync' | 'delete' | 'seed'
-type Status = { tone: 'ok' | 'error'; message: string; section: SectionKey } | null
+type Section = 'data' | 'app' | 'sync' | 'delete' | 'seed'
+type Status = { tone: 'ok' | 'error'; message: string; section: Section } | null
 
 const DELETE_CONFIRMATION = 'confirm'
 
 export default function Settings() {
   const [status, setStatus] = useState<Status>(null)
   const [busy, setBusy] = useState(false)
-  const importInput = useRef<HTMLInputElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const restoreInput = useRef<HTMLInputElement>(null)
   const [token, setToken] = useState(() => getPref('syncToken'))
   const [lastSyncAt, setLastSyncAt] = useState(() => getPref('lastSyncAt'))
@@ -30,7 +30,7 @@ export default function Settings() {
   const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const deleteConfirmed = deleteConfirmation.trim().toLowerCase() === DELETE_CONFIRMATION
 
-  async function run(section: SectionKey, job: () => Promise<string>) {
+  async function run(section: Section, job: () => Promise<string>) {
     setBusy(true)
     setStatus(null)
     try {
@@ -66,7 +66,7 @@ export default function Settings() {
 
   async function importFile(file: File) {
     await run('data', async () => `Imported ${counts(await importJson(await file.text()))}.`)
-    if (importInput.current) importInput.current.value = ''
+    if (fileInput.current) fileInput.current.value = ''
   }
 
   async function restoreFile(file: File) {
@@ -132,14 +132,14 @@ export default function Settings() {
           <Button onClick={() => exportFile('csv', 'text/csv', exportCsv)} disabled={busy}>
             Export CSV
           </Button>
-          <Button onClick={() => importInput.current?.click()} disabled={busy}>
+          <Button onClick={() => fileInput.current?.click()} disabled={busy}>
             Import JSON
           </Button>
           <Button onClick={() => restoreInput.current?.click()} disabled={busy}>
             Replace all data
           </Button>
         </div>
-        <JsonFileInput ref={importInput} onFile={(file) => void importFile(file)} />
+        <JsonFileInput ref={fileInput} onFile={(file) => void importFile(file)} />
         <JsonFileInput ref={restoreInput} onFile={(file) => void restoreFile(file)} />
         <StatusLine status={status} section="data" />
       </Section>
@@ -309,7 +309,7 @@ function JsonFileInput({
   )
 }
 
-function StatusLine({ status, section }: { status: Status; section: SectionKey }) {
+function StatusLine({ status, section }: { status: Status; section: Section }) {
   if (!status || status.section !== section) return null
 
   return (

@@ -21,7 +21,7 @@ import {
   weekWindow,
   yearWindow,
 } from './time.ts'
-import { local } from './testing.ts'
+import { local } from '../testing.ts'
 
 // Pinned to America/Los_Angeles by vite.config.ts; DST assertions need a zone that observes it.
 

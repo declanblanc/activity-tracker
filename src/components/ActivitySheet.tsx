@@ -1,12 +1,11 @@
 import { ChevronLeft, ChevronRight, Play, Square, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { Activity, DateKey } from '../data/types.ts'
 import { targetAt } from '../lib/accounting/goals.ts'
 import { formatAmount } from '../lib/format.ts'
 import { HOUR, MINUTE } from '../lib/time.ts'
-import { activityVars } from './activityVars.ts'
 import { HeatGrid } from './HeatGrid.tsx'
-import { TimerSummary } from './TimerText.tsx'
+import { TimerReading } from './TimerReading.tsx'
 import TimeSpent from './TimeSpent.tsx'
 import Button, { IconButton } from './ui/Button.tsx'
 import Meter from './ui/Meter.tsx'
@@ -17,7 +16,7 @@ const SHEET_WEEKS = 53
 export default function ActivitySheet({
   activity,
   amounts,
-  entryActivities,
+  timedActivities,
   today,
   now,
   thisPeriod,
@@ -38,7 +37,7 @@ export default function ActivitySheet({
 }: {
   activity: Activity
   amounts: Map<DateKey, number>
-  entryActivities: Activity[]
+  timedActivities: Activity[]
   today: DateKey
   now: number
   thisPeriod: number
@@ -76,10 +75,13 @@ export default function ActivitySheet({
       onDayActivate={activateDay}
     />
   )
-  const timeSpent = <TimeSpent activity={activity} entryActivities={entryActivities} now={now} />
+  const timeSpent = <TimeSpent activity={activity} timedActivities={timedActivities} now={now} />
 
   return (
-    <div style={activityVars(activity.color)} className="flex min-h-full flex-col bg-surface p-5">
+    <div
+      style={{ '--activity': activity.color } as CSSProperties}
+      className="flex min-h-full flex-col bg-surface p-5"
+    >
       <div className="flex items-start gap-3">
         <span
           aria-hidden
@@ -112,7 +114,7 @@ export default function ActivitySheet({
             {running ? <Square className="size-4" /> : <Play className="size-5" />}
           </IconButton>
           <p className="min-w-0 flex-1 truncate text-sm tabular-nums text-ink-soft">
-            <TimerSummary startedAt={startedAt} todayTotal={todayTotal} />
+            <TimerReading startedAt={startedAt} todayTotal={todayTotal} />
           </p>
         </div>
       )}

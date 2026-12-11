@@ -4,15 +4,9 @@ import { db } from './db.ts'
 import { getPref, setPref } from './prefs.ts'
 import { syncNow } from './sync.ts'
 import { exportJson } from './transfer.ts'
-import {
-  activity,
-  clearDatabase,
-  completion,
-  entry,
-  HOUR,
-  stubLocalStorage,
-  T0,
-} from './testing.ts'
+import { HOUR } from '../lib/time.ts'
+import { activity, completion, entry, T0 } from '../testing.ts'
+import { clearDatabase, stubLocalStorage } from './testing.ts'
 import { OPEN_ENTRY_END, completionId } from './types.ts'
 
 const TOKEN = 'test-token'

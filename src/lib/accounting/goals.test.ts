@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activity, local } from '../testing.ts'
+import { activity, local } from '../../testing.ts'
 import { HOUR, trailingWindows } from '../time.ts'
 import { streaks, targetAt, type ScoredPeriod } from './goals.ts'
 

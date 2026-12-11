@@ -8,7 +8,7 @@ import {
 } from '../data/types.ts'
 import { perActivityTotals } from './accounting/totals.ts'
 import { dayAmounts, isChecked, periodAmounts } from './days.ts'
-import { activity, local } from './testing.ts'
+import { activity, local } from '../testing.ts'
 import {
   dateKey,
   dayWindowsIn,
@@ -19,7 +19,7 @@ import {
   weekWindow,
 } from './time.ts'
 
-function entry(startedAt: number, endedAt: number, activityId = 'a'): Entry {
+function entry(startedAt: number, endedAt: number, activityId = 'activity-1'): Entry {
   return {
     id: `${activityId}-${startedAt}`,
     activityId,
@@ -31,7 +31,7 @@ function entry(startedAt: number, endedAt: number, activityId = 'a'): Entry {
   }
 }
 
-function completion(day: string, done = true, activityId = 'a'): Completion {
+function completion(day: string, done = true, activityId = 'activity-1'): Completion {
   return { id: completionId(activityId, day), activityId, day, done, updatedAt: 0 }
 }
 
@@ -266,7 +266,7 @@ describe('periodAmounts', () => {
     const { amounts } = dayAmounts(timed, entries, [], dayWindowsIn(week), now)
 
     const summedFromDays = periodAmounts(amounts, [week])[0].total
-    const straightFromAccounting = perActivityTotals(entries, week, now).get('a')
+    const straightFromAccounting = perActivityTotals(entries, week, now).get('activity-1')
 
     expect(summedFromDays).toBe(straightFromAccounting)
   })
@@ -282,7 +282,7 @@ describe('periodAmounts', () => {
     const { amounts } = dayAmounts(timed, entries, [], dayWindowsIn(week), dstNow)
 
     expect(periodAmounts(amounts, [week])[0].total).toBe(
-      perActivityTotals(entries, week, dstNow).get('a'),
+      perActivityTotals(entries, week, dstNow).get('activity-1'),
     )
   })
 

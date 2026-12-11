@@ -6,7 +6,7 @@ import {
   formatSlice,
   formatSpan,
 } from './format.ts'
-import { local } from './testing.ts'
+import { local } from '../testing.ts'
 import { dayWindow, HOUR, MINUTE, monthWindow, weekWindow, yearWindow } from './time.ts'
 
 describe('formatElapsed', () => {

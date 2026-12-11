@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NOT_DELETED, OPEN_ENTRY_END, type Entry } from '../../data/types.ts'
-import { local } from '../testing.ts'
+import { local } from '../../testing.ts'
 import { dayWindow, HOUR } from '../time.ts'
 import { perActivityTotals } from './totals.ts'
 
