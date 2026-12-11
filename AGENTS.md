@@ -2,8 +2,7 @@
 
 Local-first, single-user, mobile-first installable PWA. One entity — `Activity` — tracked either
 by **checking it off each day** or by **running a timer**, with everything else shared between the
-two. See [README.md](README.md) for the shape of it and [PLAN.md](PLAN.md) for how the two
-predecessor apps (`../time-tracker`, `../habit-tracker`) were merged into it.
+two. See [README.md](README.md) for the shape of it.
 
 **Four npm scripts, always green:** `typecheck`, `lint`, `test`, `build`.
 
