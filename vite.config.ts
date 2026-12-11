@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -49,5 +49,7 @@ export default defineConfig({
     environment: 'node',
     // DST rules differ by zone; pin one so date assertions mean the same everywhere.
     env: { TZ: 'America/Los_Angeles' },
+    // Agent worktrees live in `.claude/worktrees`; without this every branch's tests run too.
+    exclude: [...configDefaults.exclude, '.claude/**'],
   },
 })
