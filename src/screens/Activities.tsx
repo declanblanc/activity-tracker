@@ -1,7 +1,7 @@
 import { arrayMove } from '@dnd-kit/sortable'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowUpDown, LayoutGrid, Plus, Rows3, SettingsIcon } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import ActivityForm from '../components/ActivityForm.tsx'
 import { blankDraft, draftFrom, toInput, type Draft } from '../components/activityDraft.ts'
 import { CountCard, DurationCard } from '../components/ActivityCard.tsx'
@@ -60,6 +60,26 @@ export default function Activities() {
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState(false)
   const [compact, setCompact] = useState(() => getPref('compactActivities'))
+  const reorderToggle = useRef<HTMLButtonElement>(null)
+  const dragged = useRef(false)
+
+  // Any click ends reorder mode except one that finishes a drag, or one on the toggle, which flips the mode itself.
+  useEffect(() => {
+    if (!editing) return
+    const reset = () => {
+      dragged.current = false
+    }
+    const exit = (event: MouseEvent) => {
+      if (dragged.current || reorderToggle.current?.contains(event.target as Node)) return
+      setEditing(false)
+    }
+    document.addEventListener('pointerdown', reset, true)
+    document.addEventListener('click', exit, true)
+    return () => {
+      document.removeEventListener('pointerdown', reset, true)
+      document.removeEventListener('click', exit, true)
+    }
+  }, [editing])
   const [toast, setToast] = useState<{
     message: string
     until: number
@@ -239,6 +259,7 @@ export default function Activities() {
           )}
           {visible.length > 1 && (
             <IconButton
+              ref={reorderToggle}
               label="Reorder"
               aria-pressed={editing}
               onClick={() => setEditing((on) => !on)}
@@ -280,6 +301,9 @@ export default function Activities() {
           editing={reordering}
           compact={compact}
           onReorder={persistOrder}
+          onDragStart={() => {
+            dragged.current = true
+          }}
           renderCard={renderCard}
         />
       )}

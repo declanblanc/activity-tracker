@@ -23,12 +23,14 @@ export default function ActivityGrid({
   editing,
   compact,
   onReorder,
+  onDragStart,
   renderCard,
 }: {
   activities: Activity[]
   editing: boolean
   compact: boolean
   onReorder: (orderedIds: string[]) => void
+  onDragStart?: () => void
   renderCard: (activity: Activity) => ReactNode
 }) {
   const sensors = useSensors(
@@ -47,7 +49,12 @@ export default function ActivityGrid({
   const minColumn = compact ? '15rem' : '20rem'
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+    >
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <div
           className={`mt-3 grid ${compact ? 'gap-2' : 'gap-4'}`}
