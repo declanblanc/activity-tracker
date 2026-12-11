@@ -71,15 +71,16 @@ async function writeBlob(env: Env, body: string, ifMatch: string | null): Promis
   }
 
   const updatedAt = Date.now()
+  const expected = expectedVersion(ifMatch)
 
   // Compare-and-swap in one statement: a stale caller must not overwrite another device's records.
   const replaced = await env.DB.prepare('UPDATE blob SET json = ?, updatedAt = ? WHERE id = 1 AND updatedAt = ?')
-    .bind(body, updatedAt, expectedVersion(ifMatch))
+    .bind(body, updatedAt, expected)
     .run()
   if (replaced.meta.changes === 1) return written(updatedAt)
 
   // Only a caller claiming the empty server may create the row; `OR IGNORE` settles a race between two such callers.
-  if (expectedVersion(ifMatch) === 0) {
+  if (expected === 0) {
     const created = await env.DB.prepare('INSERT OR IGNORE INTO blob (id, json, updatedAt) VALUES (1, ?, ?)')
       .bind(body, updatedAt)
       .run()

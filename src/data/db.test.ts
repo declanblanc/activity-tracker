@@ -1,18 +1,15 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
 import { ActivityTrackerDB, db, deleteAllData, latestLocalChange } from './db.ts'
 import { getPref, setPref } from './prefs.ts'
+import { clearDatabase, stubLocalStorage } from './testing.ts'
 import { NOT_DELETED, OPEN_ENTRY_END } from './types.ts'
 
 beforeEach(async () => {
-  // deleteAllData writes a pref; node has no localStorage.
-  const store = new Map<string, string>()
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-  })
-  await Promise.all([db.activities.clear(), db.entries.clear(), db.completions.clear()])
+  // deleteAllData writes a pref.
+  stubLocalStorage()
+  await clearDatabase()
 })
 
 const activity = (updatedAt: number) => ({

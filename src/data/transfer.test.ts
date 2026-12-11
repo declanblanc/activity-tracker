@@ -12,58 +12,8 @@ import {
   winner,
   type TransferFile,
 } from './transfer.ts'
-import {
-  NOT_DELETED,
-  OPEN_ENTRY_END,
-  completionId,
-  type Activity,
-  type Completion,
-  type Entry,
-} from './types.ts'
-
-const HOUR = 60 * 60 * 1000
-const T0 = Date.UTC(2026, 0, 15, 8)
-
-function activity(fields: Partial<Activity> = {}): Activity {
-  return {
-    id: 'activity-1',
-    name: 'Work',
-    color: '#38bdf8',
-    measure: 'duration',
-    archived: false,
-    sortOrder: 0,
-    createdAt: T0,
-    updatedAt: T0,
-    deletedAt: NOT_DELETED,
-    ...fields,
-  }
-}
-
-function entry(fields: Partial<Entry> = {}): Entry {
-  return {
-    id: 'entry-1',
-    activityId: 'activity-1',
-    startedAt: T0,
-    endedAt: T0 + HOUR,
-    createdAt: T0,
-    updatedAt: T0,
-    deletedAt: NOT_DELETED,
-    ...fields,
-  }
-}
-
-function completion(fields: Partial<Completion> = {}): Completion {
-  const activityId = fields.activityId ?? 'habit-1'
-  const day = fields.day ?? '2026-01-15'
-  return {
-    id: completionId(activityId, day),
-    activityId,
-    day,
-    done: true,
-    updatedAt: T0,
-    ...fields,
-  }
-}
+import { activity, clearDatabase, completion, entry, HOUR, T0 } from './testing.ts'
+import { NOT_DELETED, OPEN_ENTRY_END, completionId } from './types.ts'
 
 const parseExport = async () => JSON.parse(await exportJson()) as TransferFile
 
@@ -78,11 +28,7 @@ function file(overrides: Partial<TransferFile> = {}): string {
   })
 }
 
-beforeEach(async () => {
-  await db.activities.clear()
-  await db.entries.clear()
-  await db.completions.clear()
-})
+beforeEach(clearDatabase)
 
 describe('exportJson', () => {
   it('writes null, not the sentinels, for an open entry and a live record', async () => {

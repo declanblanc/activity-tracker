@@ -16,15 +16,21 @@ export async function getOpenEntries(): Promise<Entry[]> {
 
 // Intersects the window: `endedAt > rangeStart AND startedAt < rangeEnd`. Anchoring on `startedAt`
 // would drop an entry that began before the window (23:00 to 07:00).
-// The `endedAt` range scans every entry since `rangeStart`; fine at ~18k entries/year. If slow, add a `[deletedAt+endedAt]` index.
-export async function getEntriesInRange(rangeStart: number, rangeEnd: number): Promise<Entry[]> {
-  const candidates = await db.entries.where('endedAt').above(rangeStart).toArray()
-  return candidates
-    .filter((entry) => entry.startedAt < rangeEnd && entry.deletedAt === NOT_DELETED)
+const liveInWindow = (candidates: Entry[], rangeEnd: number) =>
+  candidates
+    .filter((entry) => entry.startedAt < rangeEnd && isLive(entry))
     .sort((a, b) => a.startedAt - b.startedAt)
+
+// Omitting `rangeEnd` reads through open entries.
+// The `endedAt` range scans every entry since `rangeStart`; fine at ~18k entries/year. If slow, add a `[deletedAt+endedAt]` index.
+export async function getEntriesInRange(
+  rangeStart: number,
+  rangeEnd: number = OPEN_ENTRY_END,
+): Promise<Entry[]> {
+  const candidates = await db.entries.where('endedAt').above(rangeStart).toArray()
+  return liveInWindow(candidates, rangeEnd)
 }
 
-// Same `endedAt`-anchored window rule as `getEntriesInRange`.
 export async function getEntriesForActivity(
   activityId: string,
   rangeStart: number,
@@ -34,9 +40,7 @@ export async function getEntriesForActivity(
     .where('[activityId+endedAt]')
     .between([activityId, rangeStart], [activityId, OPEN_ENTRY_END], false, true)
     .toArray()
-  return candidates
-    .filter((entry) => entry.startedAt < rangeEnd && isLive(entry))
-    .sort((a, b) => a.startedAt - b.startedAt)
+  return liveInWindow(candidates, rangeEnd)
 }
 
 export async function getEntry(id: string): Promise<Entry | undefined> {
@@ -158,22 +162,6 @@ async function mergeSameActivityOverlaps(saved: Entry): Promise<Entry> {
       .map((entry) => db.entries.update(entry.id, { deletedAt: now, updatedAt: now })),
   )
   return survivor
-}
-
-// Goes through `saveEntry` because the entry may overlap one on the destination activity.
-export async function reassignEntry(id: string, activityId: string): Promise<Entry> {
-  return db.transaction('rw', db.entries, async () => {
-    const existing = await getEntry(id)
-    if (!existing) throw new Error('That entry no longer exists.')
-
-    return saveEntry({
-      id: existing.id,
-      activityId,
-      startedAt: existing.startedAt,
-      endedAt: existing.endedAt,
-      note: existing.note,
-    })
-  })
 }
 
 export async function softDeleteEntry(id: string): Promise<void> {

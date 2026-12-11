@@ -13,6 +13,9 @@ export type DateKey = string
 
 export type Period = 'day' | 'week' | 'month'
 
+// `month: 31` lets "31 days in February" through; fix by scoring against the month's real length at read time.
+export const MAX_COUNT_TARGET: Record<Period, number> = { day: 1, week: 7, month: 31 }
+
 /** The scored axis: `count` goals count days, `duration` goals count milliseconds. Not what is stored or what the card shows. */
 export type Measure = 'count' | 'duration'
 
