@@ -6,9 +6,10 @@
  * and a replace that overwrites everything with one. Everything it calls lives in
  * `data/transfer.ts` — this screen knows nothing about sentinels, formats or transactions.
  */
+import { X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import Button from '../components/ui/Button.tsx'
+import Button, { IconLink } from '../components/ui/Button.tsx'
 import { deleteAllData } from '../data/db.ts'
 import { getPref, setPref } from '../data/prefs.ts'
 import { syncNow } from '../data/sync.ts'
@@ -148,7 +149,14 @@ export default function Settings() {
   return (
     // Mostly explanatory prose, so it is capped at a readable line length.
     <section className="screen-pad mx-auto w-full max-w-2xl">
-      <h1 className="text-xl font-semibold text-ink">Settings</h1>
+      {/* Settings is opened from the cog over Activities, so it closes back to it, from the same
+          corner the cog sits in. */}
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold text-ink">Settings</h1>
+        <IconLink to="/" label="Close settings">
+          <X className="size-5" aria-hidden />
+        </IconLink>
+      </header>
 
       <Section title="Data">
         <p className="text-sm text-ink-muted">

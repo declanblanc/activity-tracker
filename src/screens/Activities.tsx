@@ -16,13 +16,13 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowUpDown, LayoutGrid, Plus, Rows3 } from 'lucide-react'
+import { ArrowUpDown, LayoutGrid, Plus, Rows3, SettingsIcon } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import ActivityForm from '../components/ActivityForm.tsx'
 import { blankDraft, draftFrom, toInput, type Draft } from '../components/activityDraft.ts'
 import { CountCard, DurationCard } from '../components/ActivityCard.tsx'
 import ActivitySheet from '../components/ActivitySheet.tsx'
-import Button from '../components/ui/Button.tsx'
+import Button, { IconLink } from '../components/ui/Button.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
 import Toast from '../components/ui/Toast.tsx'
@@ -249,6 +249,8 @@ export default function Activities() {
     return reorderActivities(order)
   }
 
+  const addActivity = () => setDraft({ draft: blankDraft(nextColor(activities.length)) })
+
   const openActivity = activities.find((activity) => activity.id === openId)
   const openIndex = visible.findIndex((activity) => activity.id === openId)
 
@@ -347,12 +349,18 @@ export default function Activities() {
               <span className="sr-only sm:not-sr-only">{editing ? 'Done' : 'Reorder'}</span>
             </Button>
           )}
-          {/* Adding an activity happens once a month; logging one happens all day. This is
-              deliberately not the loudest thing on the screen. */}
-          <Button onClick={() => setDraft({ draft: blankDraft(nextColor(activities.length)) })}>
+          {/* Desktop only: on a phone the floating button below takes over, within thumb reach.
+              Filled accent to match it, so adding reads as the same action at either width.
+              `max-md:hidden` rather than `hidden md:inline-flex`, because a variant always sorts
+              after the base `inline-flex` it has to beat. */}
+          <Button variant="primary" onClick={addActivity} className="max-md:hidden">
             <Plus className="size-4" aria-hidden />
-            <span className="sr-only sm:not-sr-only">Add activity</span>
+            Add activity
           </Button>
+          {/* Settings is an errand, not a place: a cog rather than a tab bar holding two tabs. */}
+          <IconLink to="/settings" label="Settings">
+            <SettingsIcon className="size-5" aria-hidden />
+          </IconLink>
         </div>
       </header>
 
@@ -362,7 +370,7 @@ export default function Activities() {
           action={
             <Button
               variant="primary"
-              onClick={() => setDraft({ draft: blankDraft(nextColor(activities.length)) })}
+              onClick={addActivity}
             >
               Add your first activity
             </Button>
@@ -392,6 +400,23 @@ export default function Activities() {
         >
           {showArchived ? 'Hide archived' : `Show archived (${archivedCount})`}
         </Button>
+      )}
+
+      {/* The phone's add button. Hidden with no activities, where the empty state's own button
+          says the same thing louder, and while reordering, where it would sit over the cards
+          being dragged. The spacer lets the last card scroll clear of it. */}
+      {activities.length > 0 && !reordering && (
+        <>
+          <div aria-hidden className="h-20 md:hidden" />
+          <button
+            type="button"
+            aria-label="Add activity"
+            onClick={addActivity}
+            className="fab focus-ring inline-flex size-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg shadow-black/30 hover:bg-accent-hover md:hidden"
+          >
+            <Plus className="size-6" aria-hidden />
+          </button>
+        </>
       )}
 
       {toast && toast.until > now && (

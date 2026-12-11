@@ -68,7 +68,8 @@ that is merely on or off would make twenty minutes and six hours look identical.
 - **Activities** — every activity as a card. Check-offs carry a tick and a grid; timers carry
   a start/stop toggle and a live reading. Tapping a card's name opens its **sheet**, which is where
   that activity's history, streaks, goal, and its recorded stretches live.
-- **Settings** — export, import, update check.
+- **Settings** — export, import, update check. Reached from the cog in the Activities header;
+  there is no tab bar or sidebar.
 
 There is no separate log screen. An activity's sheet shows its time spent over any day, week, month
 or year, and a day lists its stretches, each of which opens the form that corrects it. The
