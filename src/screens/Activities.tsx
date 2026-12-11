@@ -215,18 +215,12 @@ export default function Activities() {
         running={startedAt !== undefined}
         compact={compact}
         onToggleDay={(dayKey) => toggleDayFromCard(activity, stats, dayKey)}
-        thisWeek={stats.thisWeek}
-        streak={stats.streak}
-        total={stats.total}
         onToggleToday={() => toggleDayFromCard(activity, stats, today)}
         onStop={() => void stop(activity.id)}
       />
     ) : (
       <DurationCard
         {...shared}
-        thisWeek={stats.thisWeek}
-        streak={stats.streak}
-        total={stats.total}
         startedAt={startedAt}
         todayTotal={dayTotals.perActivity.get(activity.id) ?? 0}
         compact={compact}
@@ -359,6 +353,7 @@ export default function Activities() {
                 thisPeriod={stats.thisPeriod}
                 streak={stats.streak}
                 longest={stats.longest}
+                total={stats.total}
                 startedAt={startedAt}
                 todayTotal={dayTotals.perActivity.get(openActivity.id) ?? 0}
                 timedActivities={visible}
@@ -416,7 +411,6 @@ type ActivityStats = {
   gridAmounts: Map<DateKey, number>
   trackedDays: Map<DateKey, number>
   thisPeriod: number
-  thisWeek: number
   streak: number
   longest: number
   total: number
@@ -444,7 +438,6 @@ function summariseActivity(
   const { current, longest } = streaks(scored, target, now)
 
   const thisPeriod = periodAmounts(amounts, [periodWindow(now, period)])[0].total
-  const thisWeek = periodAmounts(amounts, [periodWindow(now, 'week')])[0].total
 
   const total =
     activity.measure === 'count'
@@ -456,7 +449,6 @@ function summariseActivity(
     gridAmounts,
     trackedDays,
     thisPeriod,
-    thisWeek,
     streak: current,
     longest,
     total,
