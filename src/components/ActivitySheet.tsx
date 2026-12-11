@@ -208,6 +208,7 @@ function HistoryGrid({
       <HeatGrid
         color={activity.color}
         amounts={amounts}
+        createdAt={activity.createdAt}
         today={today}
         weeks={SHEET_WEEKS}
         weeklyTarget={weeklyTarget}

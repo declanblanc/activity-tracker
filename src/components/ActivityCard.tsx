@@ -9,7 +9,7 @@ import {
 import type { Activity, DateKey } from '../data/types.ts'
 import { targetAt } from '../lib/accounting/goals.ts'
 import { HISTORY_WEEKS } from '../lib/activityStats.ts'
-import { isChecked } from '../lib/days.ts'
+import { isChecked, trackedSince } from '../lib/days.ts'
 import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
 import { shiftKey } from '../lib/time.ts'
 import { DaySquare, HeatGrid } from './HeatGrid.tsx'
@@ -44,17 +44,20 @@ const STRIP_SQUARE: CSSProperties = { width: SQUARE, height: SQUARE }
 function WeekStrip({
   color,
   amounts,
+  createdAt,
   today,
   onToggleDay,
 }: {
   color: string
   amounts: Map<DateKey, number>
+  createdAt: number
   today: DateKey
   onToggleDay?: (day: DateKey) => void
 }) {
   const days = Array.from({ length: COMPACT_DAYS }, (_, index) =>
     shiftKey(today, index - (COMPACT_DAYS - 1)),
   )
+  const since = trackedSince(createdAt, amounts)
 
   return (
     <div
@@ -67,6 +70,7 @@ function WeekStrip({
           day={day}
           today={today}
           done={isChecked(amounts, day)}
+          untracked={day < since}
           style={STRIP_SQUARE}
           onActivate={onToggleDay}
         />
@@ -208,6 +212,7 @@ export function CountCard({
         <WeekStrip
           color={activity.color}
           amounts={amounts}
+          createdAt={activity.createdAt}
           today={today}
           onToggleDay={activity.archived ? undefined : onToggleDay}
         />
@@ -216,6 +221,7 @@ export function CountCard({
           <HeatGrid
             color={activity.color}
             amounts={amounts}
+            createdAt={activity.createdAt}
             today={today}
             weeks={weeks}
             fillWidth

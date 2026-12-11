@@ -31,6 +31,13 @@ export function dayAmounts(
 export const isChecked = (amounts: Map<DateKey, number>, day: DateKey) =>
   (amounts.get(day) ?? 0) > 0
 
+/** The creation day, or the earliest logged day if that is sooner, so backfilled days count as tracked. */
+export function trackedSince(createdAt: number, amounts: Map<DateKey, number>): DateKey {
+  let since = dateKey(createdAt)
+  for (const day of amounts.keys()) if (day < since && isChecked(amounts, day)) since = day
+  return since
+}
+
 function trackedByDay(
   activityId: string,
   entries: Entry[],

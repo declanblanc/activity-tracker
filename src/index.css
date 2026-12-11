@@ -86,8 +86,14 @@ html {
     background-color: var(--activity);
   }
 
+  /* Hollow, so a day before the activity existed reads as no data rather than a miss. */
+  .heat-square[data-credit='untracked'] {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--color-raised-hover);
+  }
+
   @media (hover: hover) {
-    .heat-square[data-credit='none']:hover {
+    .heat-square:is([data-credit='none'], [data-credit='untracked']):hover {
       background-color: color-mix(in oklab, var(--activity) 30%, transparent);
     }
 

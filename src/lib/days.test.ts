@@ -7,7 +7,7 @@ import {
   type Entry,
 } from '../data/types.ts'
 import { perActivityTotals } from './accounting/totals.ts'
-import { dayAmounts, isChecked, periodAmounts } from './days.ts'
+import { dayAmounts, isChecked, periodAmounts, trackedSince } from './days.ts'
 import { activity, local } from '../testing.ts'
 import {
   dateKey,
@@ -302,5 +302,21 @@ describe('isChecked', () => {
     expect(isChecked(amounts, '2026-08-03')).toBe(true)
     expect(isChecked(amounts, '2026-08-04')).toBe(false)
     expect(isChecked(amounts, '2026-08-05')).toBe(false)
+  })
+})
+
+describe('trackedSince', () => {
+  const created = local('2026-08-10T15:00')
+
+  it('starts on the creation day when nothing earlier is logged', () => {
+    expect(trackedSince(created, new Map([['2026-08-12', 1]]))).toBe('2026-08-10')
+  })
+
+  it('starts on an earlier backfilled day', () => {
+    expect(trackedSince(created, new Map([['2026-08-02', 1]]))).toBe('2026-08-02')
+  })
+
+  it('ignores earlier days with nothing logged', () => {
+    expect(trackedSince(created, new Map([['2026-08-02', 0]]))).toBe('2026-08-10')
   })
 })

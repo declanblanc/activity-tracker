@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import type { DateKey } from '../data/types.ts'
-import { isChecked } from '../lib/days.ts'
+import { isChecked, trackedSince } from '../lib/days.ts'
 import { columnTotals, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
 import { formatKey } from '../lib/time.ts'
 
-type DayCredit = 'none' | 'partial' | 'full'
+type DayCredit = 'untracked' | 'none' | 'partial' | 'full'
 
 type Props = {
   color: string
   amounts: Map<DateKey, number>
+  /** Empty days before tracking began draw as untracked rather than missed. */
+  createdAt: number
   today: DateKey
   weeks: number
   /** Absent for an every-day activity, which never shades a column. */
@@ -22,6 +24,7 @@ type Props = {
 export function HeatGrid({
   color,
   amounts,
+  createdAt,
   today,
   weeks,
   weeklyTarget,
@@ -30,6 +33,7 @@ export function HeatGrid({
 }: Props) {
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
+  const since = useMemo(() => trackedSince(createdAt, amounts), [createdAt, amounts])
 
   // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores.
   const metWeeks = useMemo(() => {
@@ -74,6 +78,7 @@ export function HeatGrid({
               day={day}
               today={today}
               done={isChecked(amounts, day)}
+              untracked={day < since}
               weekMet={metWeeks[Math.floor(index / 7)] ?? false}
               onActivate={onDayActivate}
             />
@@ -89,6 +94,7 @@ export function DaySquare({
   day,
   today,
   done,
+  untracked = false,
   weekMet = false,
   style,
   onActivate,
@@ -96,19 +102,20 @@ export function DaySquare({
   day: DateKey
   today: DateKey
   done: boolean
+  untracked?: boolean
   weekMet?: boolean
   style?: CSSProperties
   onActivate?: (day: DateKey) => void
 }) {
   // `partial`: the week hit its goal but this day was not logged, so a plain miss would misreport it.
-  const credit: DayCredit = done ? 'full' : weekMet ? 'partial' : 'none'
+  const credit: DayCredit = done ? 'full' : untracked ? 'untracked' : weekMet ? 'partial' : 'none'
   const shared = {
     className: 'heat-square',
     style,
     'data-credit': credit,
     'data-today': day === today,
     title: formatKey(day),
-    'aria-label': squareLabel(day, done, weekMet),
+    'aria-label': squareLabel(day, credit),
   }
 
   if (!onActivate) return <div {...shared} />
@@ -118,8 +125,13 @@ export function DaySquare({
   )
 }
 
-function squareLabel(day: DateKey, done: boolean, weekMet: boolean): string {
-  const date = formatKey(day)
-  if (done) return `${date} — completed`
-  return weekMet ? `${date} — not completed, weekly goal met` : `${date} — not completed`
+const CREDIT_LABEL: Record<DayCredit, string> = {
+  full: 'completed',
+  partial: 'not completed, weekly goal met',
+  none: 'not completed',
+  untracked: 'before tracking began',
+}
+
+function squareLabel(day: DateKey, credit: DayCredit): string {
+  return `${formatKey(day)} — ${CREDIT_LABEL[credit]}`
 }
