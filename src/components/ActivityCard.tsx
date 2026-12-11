@@ -8,7 +8,6 @@ import {
 } from 'react'
 import type { Activity, DateKey } from '../data/types.ts'
 import { targetAt } from '../lib/accounting/goals.ts'
-import { formatAmount } from '../lib/format.ts'
 import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
 import { formatKey, shiftKey } from '../lib/time.ts'
 import { HeatGrid } from './HeatGrid.tsx'
@@ -96,34 +95,14 @@ type Shared = {
 const roundAction = (compact: boolean) =>
   `focus-ring ${compact ? 'size-9' : 'size-11'} shrink-0 rounded-full transition-transform duration-100 active:scale-90`
 
-const streakLabel = (length: number, unit: 'day' | 'week') =>
-  length > 0 ? `${length} ${unit} streak` : 'No streak yet'
-
-function goalSummary(
-  activity: Activity,
-  thisPeriod: number,
-  streak: number,
-  total: number,
-): string {
-  const weekly = targetAt(activity, 'week')
-  if (weekly !== null) {
-    const done = formatAmount(activity.measure, thisPeriod, true)
-    const goal = formatAmount(activity.measure, weekly, true)
-    return `${done} of ${goal} this week · ${streakLabel(streak, 'week')}`
-  }
-  return `${streakLabel(streak, 'day')} · ${formatAmount(activity.measure, total)} total`
-}
-
 function CardShell({
   activity,
   onOpen,
-  summary,
   running = false,
   compact = false,
   action,
   children,
 }: Shared & {
-  summary: ReactNode
   running?: boolean
   compact?: boolean
   action: ReactNode
@@ -136,7 +115,7 @@ function CardShell({
         style={{ '--activity': activity.color } as CSSProperties}
         className={`flex h-full flex-col rounded-2xl ${compact ? 'p-2.5' : 'p-4'} ${running ? 'activity-tint activity-rail' : ''}`}
       >
-        <div className="flex items-start gap-3">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onOpen}
@@ -144,7 +123,7 @@ function CardShell({
           >
             <span
               aria-hidden
-              className={`flex ${compact ? 'size-6' : 'size-8'} shrink-0 items-center justify-center rounded-full text-sm ${
+              className={`flex ${compact ? 'size-7 text-sm' : 'size-10 text-lg'} shrink-0 items-center justify-center rounded-full ${
                 running ? 'activity-live' : ''
               }`}
               style={{ backgroundColor: activity.color }}
@@ -152,18 +131,17 @@ function CardShell({
               {activity.icon}
             </span>
             <span className="min-w-0">
-              <span className="block truncate font-semibold text-ink transition-colors group-hover:text-accent-ink">
+              <span
+                className={`block truncate font-bold text-ink transition-colors group-hover:text-accent-ink ${
+                  compact ? 'text-base' : 'text-xl'
+                }`}
+              >
                 {activity.name}
                 {running && <span className="sr-only"> — timer running</span>}
               </span>
-              {/* `ink-muted` on any tint is under 4.5:1, so a running card lifts this line. */}
-              <span
-                className={`block truncate text-xs tabular-nums ${
-                  running ? 'text-ink-soft' : 'text-ink-muted'
-                }`}
-              >
-                {activity.archived ? 'Archived' : summary}
-              </span>
+              {activity.archived && (
+                <span className="block truncate text-xs text-ink-muted">Archived</span>
+              )}
             </span>
           </button>
 
@@ -179,9 +157,6 @@ function CardShell({
 export function CountCard({
   amounts,
   today,
-  thisWeek,
-  streak,
-  total,
   running = false,
   compact = false,
   onToggleToday,
@@ -191,9 +166,6 @@ export function CountCard({
 }: Shared & {
   amounts: Map<DateKey, number>
   today: DateKey
-  thisWeek: number
-  streak: number
-  total: number
   running?: boolean
   compact?: boolean
   onToggleToday: () => void
@@ -210,7 +182,6 @@ export function CountCard({
       {...shared}
       running={running}
       compact={compact}
-      summary={goalSummary(activity, thisWeek, streak, total)}
       action={
         running ? (
           // Filled: a ghost button has nothing to read against on the tint.
@@ -270,9 +241,6 @@ export function CountCard({
 }
 
 export function DurationCard({
-  thisWeek,
-  streak,
-  total,
   startedAt,
   todayTotal,
   compact = false,
@@ -280,9 +248,6 @@ export function DurationCard({
   onStop,
   ...shared
 }: Shared & {
-  thisWeek: number
-  streak: number
-  total: number
   startedAt?: number
   todayTotal: number
   compact?: boolean
@@ -297,7 +262,6 @@ export function DurationCard({
       {...shared}
       running={running}
       compact={compact}
-      summary={goalSummary(activity, thisWeek, streak, total)}
       action={
         <button
           type="button"

@@ -21,6 +21,7 @@ export default function ActivitySheet({
   thisPeriod,
   streak,
   longest,
+  total,
   startedAt,
   todayTotal,
   onDayActivate,
@@ -41,6 +42,7 @@ export default function ActivitySheet({
   thisPeriod: number
   streak: number
   longest: number
+  total: number
   startedAt?: number
   todayTotal: number
   onDayActivate: (day: DateKey) => string | undefined
@@ -102,9 +104,10 @@ export default function ActivitySheet({
         </div>
       )}
 
-      <dl className="mt-5 grid grid-cols-2 gap-2">
-        <Stat label="Current" value={streak} unit={streakUnit} />
-        <Stat label="Longest" value={longest} unit={streakUnit} />
+      <dl className="mt-5 grid grid-cols-3 gap-2">
+        <Stat label="Current streak" value={streak} unit={streakUnit} />
+        <Stat label="Longest streak" value={longest} unit={streakUnit} />
+        <TotalStat activity={activity} total={total} />
       </dl>
 
       {activity.measure === 'count' ? (
@@ -166,6 +169,20 @@ export default function ActivitySheet({
         </Button>
       </div>
     </div>
+  )
+}
+
+const HOUR = 60 * 60 * 1000
+
+// Whole units only: "544h 41m" does not fit a third of a 375px sheet.
+function TotalStat({ activity, total }: { activity: Activity; total: number }) {
+  if (activity.measure === 'count') {
+    return <Stat label="Total" value={formatAmount('count', total, true)} unit="days" />
+  }
+  return total >= HOUR ? (
+    <Stat label="Total" value={Math.round(total / HOUR)} unit="hours" />
+  ) : (
+    <Stat label="Total" value={Math.round(total / (HOUR / 60))} unit="min" />
   )
 }
 
