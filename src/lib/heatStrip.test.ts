@@ -10,8 +10,7 @@ test('fills the width with whole columns', () => {
   expect(weeksThatFit(widthOf(26))).toBe(26)
 })
 
-// The point of the exact fit: one pixel short of the next column must not claim it, or
-// the strip overflows its card and the scrollbar this replaced comes back.
+// One pixel short of the next column must not claim it.
 test('never claims a column it cannot fully show', () => {
   expect(weeksThatFit(widthOf(11) - 1)).toBe(10)
   expect(weeksThatFit(widthOf(10) + 15)).toBe(10)
@@ -44,7 +43,6 @@ describe('weekGrid', () => {
   })
 
   it('blanks the days after the end date instead of making them clickable', () => {
-    // Monday the 3rd is row 1, so rows 2-6 of the last column are still to come.
     expect(grid.slice(21)).toEqual(['2026-08-02', '2026-08-03', null, null, null, null, null])
   })
 

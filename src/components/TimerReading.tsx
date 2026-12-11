@@ -1,65 +1,29 @@
 import { formatDuration, formatElapsed } from '../lib/format.ts'
 import { useNow } from '../lib/useNow.ts'
 
-/**
- * What a timer says about itself: the session running right now, and the time it has logged
- * today.
- *
- * Two numbers answering the two questions a running timer is asked — "how long have I been at
- * this?" and "how much have I done today?" — and the second one alone when nothing is running.
- * Today's figure *includes* the running session, so the pair invites no arithmetic and stopping
- * does not make it jump.
- *
- * A component for exactly one reason: it owns the once-a-second tick. Hoisting that to the
- * screen would re-render every card on the dashboard every second, most of them check-off cards
- * with nothing on them that moves.
- */
+/** Owns the once-a-second tick, so the screen does not re-render every card each second. */
 export function TimerReading({
   startedAt,
   todayTotal,
 }: {
-  /** Present exactly when the activity is running: when the current session began. */
   startedAt?: number
-  /**
-   * Time logged against this activity today, the running session included.
-   *
-   * ponytail: this arrives on the screen's slower tick, so while a timer runs it can sit up to
-   * 30s behind — invisible at minute resolution, bar the first half-minute of a session, which
-   * reads "0m today". Pass the screen's own `now` down and add the difference if that grates.
-   */
+  /** ponytail: arrives on the screen's slower tick, so a running timer can read up to 30s behind ("0m today" in the first half-minute). Pass the screen's `now` down if that grates. */
   todayTotal: number
 }) {
   const now = useNow(1000)
 
-  // The session is measured here rather than handed in, so the reading advances on this
-  // component's own tick instead of freezing until the screen next refreshes.
   if (startedAt !== undefined) {
     return `${formatElapsed(now - startedAt)} · ${formatDuration(todayTotal)} today`
   }
   return todayTotal > 0 ? `${formatDuration(todayTotal)} today` : 'Not started today'
 }
 
-/**
- * A timer card's body: the same two numbers as `TimerReading`, with the one that moves set large.
- *
- * Large because it is the card's whole picture. A habit card's body is its history; a timer's is
- * the clock, and a stopwatch face is what makes the card read as a timer at a glance among the
- * grids. Running, the big number is the session and the caption today's total; at rest there is
- * no session, so today's total takes the big slot.
- *
- * Expanded, it takes the space left under the header and centres in it, since the card stretches
- * to the height of the habit cards in its row. Compact, it is one line, about the height of the
- * week strip a compact habit card carries there.
- *
- * Its own component for the same reason as `TimerReading`: it owns the once-a-second tick.
- */
 export function TimerReadout({
   startedAt,
   todayTotal,
   compact = false,
 }: {
   startedAt?: number
-  /** Time logged against this activity today, the running session included. */
   todayTotal: number
   compact?: boolean
 }) {
@@ -70,8 +34,7 @@ export function TimerReadout({
     ? [formatElapsed(now - startedAt), `this session · ${formatDuration(todayTotal)} today`]
     : [formatDuration(todayTotal), 'today']
 
-  // Lifted while running, because the card is tinted then and `ink-muted` on a tint is under
-  // 4.5:1. The same rule as the shell's own summary line.
+  // `ink-muted` on a tint is under 4.5:1.
   const captionColor = running ? 'text-ink-soft' : 'text-ink-muted'
 
   if (compact) {

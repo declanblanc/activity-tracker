@@ -1,19 +1,9 @@
 /**
- * The whole server: two routes over one JSON blob, behind one shared secret.
+ * Two routes over one JSON blob, behind one shared secret. The blob is never parsed beyond checking
+ * that it is JSON: conflict resolution is the client's job.
  *
- * The blob is `src/data/transfer.ts`'s export format and this file never inspects it beyond
- * checking that it parses, so adding a field to a type needs no change here and no migration.
- * Conflict resolution is the client's job — `importJson` already resolves it per record — which
- * is why there is no schema, no watermark and no per-record table.
- *
- * The blob's `updatedAt` doubles as its version, and both routes are conditional on it, using the
- * HTTP headers that already mean this rather than a scheme of their own:
- *
- * - `GET` with `If-None-Match` answers `304` when the caller already holds the current blob. That
- *   is what lets a client poll every few seconds without downloading the database each time.
- * - `PUT` with `If-Match` writes only if the blob is still the version the caller merged from, and
- *   answers `412` otherwise. Two devices uploading at once used to mean the second silently
- *   dropped the first one's newest records; now the second is told to merge again and retry.
+ * The blob's `updatedAt` is its version. `GET` honours `If-None-Match` (304) so polling is cheap;
+ * `PUT` requires `If-Match` (412 when stale) so a concurrent upload cannot be silently overwritten.
  */
 
 import type { D1Database } from '@cloudflare/workers-types'
@@ -27,10 +17,7 @@ type StoredBlob = { json: string; updatedAt: number }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    // Checked before routing, so an unauthenticated caller cannot even learn which paths exist.
     if (!isAuthorized(request, env)) {
-      // A plain 401, never a redirect: an offline client cannot complete a login flow, and all
-      // it needs to know is that its token was refused.
       return new Response('unauthorized', { status: 401 })
     }
 
@@ -50,15 +37,13 @@ export default {
 }
 
 function isAuthorized(request: Request, env: Env): boolean {
-  // Refuse everything until the secret is set, rather than comparing against the string
-  // "Bearer undefined" — which is otherwise a valid password between deploy and `secret put`.
+  // Unset secret refuses everything; otherwise "Bearer undefined" would be a valid password.
   if (!env.SYNC_TOKEN) return false
 
   const presented = request.headers.get('Authorization')
   const expected = `Bearer ${env.SYNC_TOKEN}`
 
-  // `timingSafeEqual` throws on differing lengths, so that comparison has to come first. It
-  // leaks only the token's length, which is fixed and public knowledge anyway.
+  // `timingSafeEqual` throws on differing lengths, so compare lengths first.
   if (presented === null || presented.length !== expected.length) return false
 
   const encoder = new TextEncoder()
@@ -68,12 +53,9 @@ function isAuthorized(request: Request, env: Env): boolean {
 async function readBlob(env: Env, ifNoneMatch: string | null): Promise<Response> {
   const row = await env.DB.prepare('SELECT json, updatedAt FROM blob WHERE id = 1').first<StoredBlob>()
 
-  // No row means nothing has ever synced, which is not an error: the client reads `null` as
-  // "nothing to merge" and uploads its local database as the first blob. Version 0 covers that
-  // case too — a client already holding "nothing" is up to date with an empty server.
+  // No row means nothing has synced: `null` json at version 0.
   const { json, updatedAt } = row ?? { json: null, updatedAt: 0 }
 
-  // The whole point of the poll being cheap: no body, and no `json` column read on the way out.
   if (ifNoneMatch === etag(updatedAt)) {
     return new Response(null, { status: 304, headers: versionHeaders(updatedAt) })
   }
@@ -85,25 +67,18 @@ async function writeBlob(env: Env, body: string, ifMatch: string | null): Promis
   try {
     JSON.parse(body)
   } catch {
-    // Well-formedness only — the shape stays the client's business. Storing a truncated upload
-    // would break the next sync on every device, which is far worse than refusing this one.
     return new Response('body must be JSON', { status: 400 })
   }
 
   const updatedAt = Date.now()
 
-  // Compare-and-swap, in one statement so nothing can slip between the check and the write. The
-  // caller merged some version of the blob into what it is now uploading; if that is no longer the
-  // stored version, another device has written records this body does not contain and overwriting
-  // would lose them.
+  // Compare-and-swap in one statement: a stale caller must not overwrite another device's records.
   const replaced = await env.DB.prepare('UPDATE blob SET json = ?, updatedAt = ? WHERE id = 1 AND updatedAt = ?')
     .bind(body, updatedAt, expectedVersion(ifMatch))
     .run()
   if (replaced.meta.changes === 1) return written(updatedAt)
 
-  // Nothing was replaced, which is either a stale caller or the first-ever write. Only a caller
-  // claiming the empty server may create the row, and `OR IGNORE` settles the race between two
-  // devices doing that at once — the loser is told it was beaten, the same as any other stale write.
+  // Only a caller claiming the empty server may create the row; `OR IGNORE` settles a race between two such callers.
   if (expectedVersion(ifMatch) === 0) {
     const created = await env.DB.prepare('INSERT OR IGNORE INTO blob (id, json, updatedAt) VALUES (1, ?, ?)')
       .bind(body, updatedAt)
@@ -117,20 +92,14 @@ async function writeBlob(env: Env, body: string, ifMatch: string | null): Promis
 const written = (updatedAt: number) =>
   Response.json({ updatedAt }, { headers: versionHeaders(updatedAt) })
 
-/** A blob version as an HTTP entity tag. */
 const etag = (updatedAt: number) => `"${updatedAt}"`
 
-/**
- * The version an `If-Match` names, or 0 for a caller that has merged nothing — which is also what
- * an absent or unparseable header means, so a client that sends neither can still make the
- * first-ever write and can never accidentally match a real version.
- */
+/** The version an `If-Match` names; 0 (also for absent or unparseable) permits only the first-ever write. */
 function expectedVersion(ifMatch: string | null): number {
   const version = Number(ifMatch?.replaceAll('"', ''))
   return Number.isSafeInteger(version) && version > 0 ? version : 0
 }
 
-/** Never cached: the blob is authenticated, and its conditional requests are the client's to make. */
 const versionHeaders = (updatedAt: number) => ({
   ETag: etag(updatedAt),
   'Cache-Control': 'no-store',

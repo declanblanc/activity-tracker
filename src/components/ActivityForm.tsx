@@ -6,21 +6,9 @@ import Button from './ui/Button.tsx'
 
 const FIELD = 'mt-1 w-full rounded-lg bg-raised px-3 py-2 text-ink focus-ring'
 
-/**
- * The largest count goal each period can hold, mirrored from `MAX_COUNT_TARGET` in
- * `data/activities.ts` — which is the authority that rejects the rest. Kept here so the form
- * does not import the data layer (and with it Dexie). No `day`: that period is "Once a day",
- * which has no amount to cap.
- */
+/** Mirrors `MAX_COUNT_TARGET` in `data/activities.ts`, kept here so the form does not import Dexie. */
 const MAX_DAYS: Record<'week' | 'month', number> = { week: 7, month: 31 }
 
-/**
- * One form for creating and editing, in either display mode.
- *
- * In a dialog rather than inline under a row: it is longer than either form it replaces, and the
- * dialog is also the scroll container, so a tall form on a short screen produces one scrollbar
- * rather than nesting a second inside the page.
- */
 export default function ActivityForm({
   initial,
   submitLabel,
@@ -49,9 +37,6 @@ export default function ActivityForm({
         onSubmit({ ...draft, name: draft.name.trim(), description: draft.description.trim() })
       }}
     >
-      {/* Display only: which card this activity gets on the Activities list. Radios rather than
-          checkboxes because the list draws one card — there is no "both" for it to draw. The
-          activity's own page shows both axes either way, and the goal below is independent. */}
       <fieldset>
         <legend className="text-sm font-medium text-ink">Display mode</legend>
         <p className="mt-0.5 text-xs text-ink-muted">
@@ -82,7 +67,6 @@ export default function ActivityForm({
         id="activity-name"
         value={draft.name}
         onChange={(event) => set('name', event.target.value)}
-        // The one field worth blocking submit over; everything else has a sane default.
         required
         maxLength={60}
         autoFocus
@@ -115,17 +99,12 @@ export default function ActivityForm({
         </div>
         {draft.hasGoal ? (
           <>
-            {/* An amount and a shape, together the whole goal. The amount hides for "Once a
-                day", whose count is fixed at one. Days-per-day is not in the list — see
-                `GOAL_SHAPES`. */}
             <div className="mt-1 flex items-center gap-2">
               {!onceADay && (
                 <input
                   value={draft.targetAmount}
                   onChange={(event) => set('targetAmount', event.target.value)}
                   type="number"
-                  // A count is a whole number of days, capped at what the period can hold; a
-                  // duration is typed in hours and quarter hours, uncapped.
                   required
                   min={counted ? 1 : 0.25}
                   step={counted ? 1 : 0.25}
@@ -153,9 +132,6 @@ export default function ActivityForm({
             <p className="mt-1 text-xs text-ink-muted">{goalHint(draft)}</p>
           </>
         ) : (
-          // No goal, so no axis to pick either: the streak and total follow the Display mode
-          // above — a Habit counts days, a Timer sums time. Asking again here would repeat the
-          // choice already made at the top of the form.
           <p className="mt-1 text-xs text-ink-muted">Just tracked, with nothing to hit.</p>
         )}
       </fieldset>
@@ -179,8 +155,6 @@ export default function ActivityForm({
         <input
           value={draft.icon}
           onChange={(event) => set('icon', event.target.value)}
-          // Any emoji, not just the presets — two chars covers the surrogate pairs that make
-          // up most of them without becoming a text field.
           maxLength={2}
           aria-label="Or type any emoji"
           placeholder="Or type any emoji"
@@ -197,7 +171,6 @@ export default function ActivityForm({
               type="button"
               onClick={() => set('color', option.hex)}
               style={{ backgroundColor: option.hex }}
-              // The name, not the hex: a picker announcing "#6ee7b7" has not been labelled.
               aria-label={option.name}
               aria-pressed={draft.color === option.hex}
               className="focus-ring size-8 rounded-full transition-transform active:scale-90 aria-pressed:ring-2 aria-pressed:ring-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-surface"
@@ -218,7 +191,6 @@ export default function ActivityForm({
   )
 }
 
-/** One display mode, as a radio with a hint. */
 function ModeOption({
   label,
   hint,
@@ -250,7 +222,6 @@ function ModeOption({
   )
 }
 
-/** What the chosen goal will actually do, in one line. */
 function goalHint(draft: Draft): string {
   if (draft.targetPeriod === 'day') {
     return draft.measure === 'count'

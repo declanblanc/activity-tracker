@@ -59,39 +59,20 @@ import { dayWindow, dayWindowsIn, formatKey, periodWindow, trailingWindows } fro
 import { useNow } from '../lib/useNow.ts'
 import { useToday } from '../lib/useToday.ts'
 
-/** How long a toast stays up. */
 const TOAST_FOR = 6000
 
 /**
- * How far back the dashboard reads, in weeks. A year, which is what the detail sheet draws.
- *
- * ponytail: one read of a year of entries on every open, with every strip, streak and total
- * derived from a single pass over it. Ceiling: a streak longer than a year reads as a year, and
- * a timed activity's "total" is a year's total rather than an all-time one. Check-off totals are
- * genuinely all-time, because completions are read whole. Upgrade path if either bites: a
- * per-day rollup table written on each stop, keyed `[activityId+day]`.
+ * ponytail: one read of a year of entries, one pass for every strip, streak and total. Ceiling: a streak
+ * longer than a year reads as a year, and a timed "total" is a year's. Upgrade: a per-day rollup table keyed `[activityId+day]`.
  */
 const HISTORY_WEEKS = 53
 
-/** Periods of lookback when scoring a streak, by the period the target is set at. */
 const STREAK_PERIODS: Record<Period, number> = {
   day: HISTORY_WEEKS * 7,
   week: HISTORY_WEEKS,
   month: 12,
 }
 
-/**
- * The dashboard: every activity as a card, whichever way it is tracked.
- *
- * A check-off card carries one round toggle for today; a timed card carries a start/stop toggle
- * over a live readout. They share a shell, so they share one list in the owner's own order,
- * and differ in the body: a habit card's history grid, a timer card's clock.
- *
- * Three clocks, deliberately. `useToday` names the day, and re-samples at midnight so a PWA
- * left open overnight does not log to yesterday. `useNow(30s)` refreshes the day summary. The
- * once-a-second tick a running timer needs lives inside the card that is running, because
- * hoisting it here would re-render every card every second.
- */
 export default function Activities() {
   const today = useToday()
   const now = useNow(30_000)
@@ -101,15 +82,13 @@ export default function Activities() {
 
   const day = dayWindow(now)
   const horizon = trailingWindows(now, 'week', HISTORY_WEEKS)
-  // One read for the whole screen, reaching back far enough to hold every running stretch.
   const readStart = Math.min(
     horizon[0].start,
     day.start,
     ...(openEntries ?? []).map((entry) => entry.startedAt),
   )
   const entries = useLiveQuery(
-    // `OPEN_ENTRY_END` as the upper bound so open entries, whose `endedAt` *is* the sentinel,
-    // are inside the range rather than past it.
+    // `OPEN_ENTRY_END` as the upper bound so open entries (whose `endedAt` is the sentinel) fall inside the range.
     () => getEntriesInRange(readStart, OPEN_ENTRY_END),
     [readStart],
   )
@@ -117,14 +96,8 @@ export default function Activities() {
   const [draft, setDraft] = useState<{ draft: Draft; id?: string } | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
-  // Reorder mode: a card only becomes a drag handle here, so an everyday tap on a timer or a
-  // check-off is never mistaken for the start of a drag.
   const [editing, setEditing] = useState(false)
-  // Device setting, mirrored in component state because `prefs` is a plain read: this is the only
-  // screen that reads it, so a reactive store would buy nothing.
   const [compact, setCompact] = useState(() => getPref('compactActivities'))
-  // A deadline rather than a timer: `now` already ticks this screen, so it can retire the toast
-  // too, and there is no interval to own or clean up.
   const [toast, setToast] = useState<{
     message: string
     until: number
@@ -141,15 +114,9 @@ export default function Activities() {
 
   const dayTotals = periodTotals(entries, day, now)
 
-  /** Everything a card or the sheet needs to say about one activity. */
   const summarise = (activity: Activity) =>
     summariseActivity(activity, entries, completions, horizon, now)
 
-  /**
-   * Say that a stretch was too short to keep. Halting a timer is the one action here with an
-   * outcome the screen would not otherwise show — the card just goes quiet — so it is the one
-   * that has to be reported.
-   */
   const reportDiscarded = (activityId: string) => {
     const name = activities.find((activity) => activity.id === activityId)?.name ?? 'That timer'
     setToast({
@@ -163,12 +130,6 @@ export default function Activities() {
     if (discarded) reportDiscarded(activityId)
   }
 
-  /**
-   * Delete straight away and offer the way back, rather than asking first.
-   *
-   * The record is only tombstoned, so undo is one field — which means there is no pending
-   * state to reconcile if the toast is missed.
-   */
   const remove = async (activity: Activity) => {
     await softDeleteActivity(activity.id)
     setOpenId(null)
@@ -186,20 +147,10 @@ export default function Activities() {
   }
 
   /**
-   * Fill a day in or clear it, and say why when it cannot be cleared.
-   *
-   * Returns the reason the day was left alone, or `undefined` when it was written. Time now
-   * checks a day off outright (see `completionAmounts`), so a `done: false` row written over a
-   * tracked day would be a decision the grid never honours: the square would stay filled and the
-   * tap would read as broken. The tap is answered with the reason and the way out — deleting the
-   * time — instead.
-   *
-   * The rule lives here and the wording travels, because the two surfaces that offer the tap
-   * cannot show a message the same way: the sheet is a native `<dialog>` in the top layer, so a
-   * docked toast fired from inside it would be painted underneath.
-   *
-   * Set, not toggle: a day the timer ran on shows as checked off with no row to flip, so what is
-   * inverted is the state on screen, not the state in storage.
+   * Returns the reason a day was left alone, or `undefined` when written. Tracked time checks a day off outright,
+   * so a `done: false` row there is inert: the tap is answered with the reason instead.
+   * The sheet is a top-layer `<dialog>`, so a docked toast fired from inside it would paint underneath.
+   * Set, not toggle: callers pass the state on screen.
    */
   const toggleDay = (
     activity: Activity,
@@ -219,23 +170,16 @@ export default function Activities() {
     return undefined
   }
 
-  /** The card's rendering of a refused tap: a toast, with the way to the time that caused it. */
   const toggleDayFromCard = (activity: Activity, stats: ActivityStats, dayKey: DateKey) => {
     const refused = toggleDay(activity, stats, dayKey)
     if (!refused) return
     setToast({
       message: refused,
       until: Date.now() + TOAST_FOR,
-      // A card does not show its stretches; the sheet lists them, and is where one is deleted.
       action: { label: 'Show time', onAction: () => setOpenId(activity.id) },
     })
   }
 
-  /**
-   * Move the activity at `index` of the visible list `by` slots and write the whole order back.
-   * Hidden activities keep the slots they already hold, so a move never steps over an activity
-   * the owner cannot see.
-   */
   const move = (index: number, by: number) => {
     const reordered = [...visible]
     const [moved] = reordered.splice(index, 1)
@@ -254,11 +198,9 @@ export default function Activities() {
   const openActivity = activities.find((activity) => activity.id === openId)
   const openIndex = visible.findIndex((activity) => activity.id === openId)
 
-  // Never leave a card stuck as a drag handle: if the list shrinks to one while editing, the
-  // Reorder toggle is gone, so reorder mode has to switch itself off or that card is uninteractable.
+  // The Reorder toggle vanishes at one card, so switch reorder mode off or that card stays a drag handle.
   const reordering = editing && visible.length > 1
 
-  /** One card, chosen by the activity's display mode. */
   const renderCard = (activity: Activity): ReactNode => {
     const stats = summarise(activity)
     const startedAt = startedAtByActivity.get(activity.id)
@@ -267,12 +209,9 @@ export default function Activities() {
     return displayMode(activity) === 'habit' ? (
       <CountCard
         {...shared}
-        // The check-offs, not the scored amounts: a habit card whose goal is scored on time would
-        // otherwise fill its squares from milliseconds. Same series the sheet's grid draws.
+        // The check-offs, not the scored amounts: time-scored amounts are milliseconds.
         amounts={stats.gridAmounts}
         today={today}
-        // Any activity's timer can be running, started from its own sheet — the habit card is
-        // the one that has no control saying so.
         running={startedAt !== undefined}
         compact={compact}
         onToggleDay={(dayKey) => toggleDayFromCard(activity, stats, dayKey)}
@@ -297,13 +236,6 @@ export default function Activities() {
     )
   }
 
-  /**
-   * Persist the visible cards' new order without disturbing any hidden card.
-   *
-   * The drag reorders the visible ids; this drops them back into the slots they already held in
-   * the global order, leaving archived cards, when they are hidden, exactly where they were. Same
-   * move `move()` makes for the up/down buttons.
-   */
   const persistOrder = (visibleOrder: string[]) => {
     const shown = new Set(visibleOrder)
     let next = 0
@@ -315,14 +247,9 @@ export default function Activities() {
 
   return (
     <section className="screen-pad mx-auto w-full max-w-3xl lg:max-w-5xl xl:max-w-6xl">
-      {/* On a phone the three toolbar buttons are icon-only, so they fit one row beside the title;
-          from `sm` up each label appears. The label is `sr-only` rather than removed, so an
-          icon-only button still carries its name. `flex-wrap` stays as a backstop. */}
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold text-ink">Activities</h1>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {/* Only worth offering once there is a card whose room it could reclaim: it now
-              tightens every card's own padding, not just the check-off strip. */}
           {visible.length > 0 && (
             <Button
               variant="ghost"
@@ -338,7 +265,6 @@ export default function Activities() {
               <span className="sr-only sm:not-sr-only">{compact ? 'Expand' : 'Compact'}</span>
             </Button>
           )}
-          {/* Nothing to reorder with one card, and the toggle would only be a dead control. */}
           {visible.length > 1 && (
             <Button
               variant="ghost"
@@ -349,15 +275,10 @@ export default function Activities() {
               <span className="sr-only sm:not-sr-only">{editing ? 'Done' : 'Reorder'}</span>
             </Button>
           )}
-          {/* Desktop only: on a phone the floating button below takes over, within thumb reach.
-              Filled accent to match it, so adding reads as the same action at either width.
-              `max-md:hidden` rather than `hidden md:inline-flex`, because a variant always sorts
-              after the base `inline-flex` it has to beat. */}
           <Button variant="primary" onClick={addActivity} className="max-md:hidden">
             <Plus className="size-4" aria-hidden />
             Add activity
           </Button>
-          {/* Settings is an errand, not a place: a cog rather than a tab bar holding two tabs. */}
           <IconLink to="/settings" label="Settings">
             <SettingsIcon className="size-5" aria-hidden />
           </IconLink>
@@ -402,9 +323,6 @@ export default function Activities() {
         </Button>
       )}
 
-      {/* The phone's add button. Hidden with no activities, where the empty state's own button
-          says the same thing louder, and while reordering, where it would sit over the cards
-          being dragged. The spacer lets the last card scroll clear of it. */}
       {activities.length > 0 && !reordering && (
         <>
           <div aria-hidden className="h-20 md:hidden" />
@@ -427,8 +345,6 @@ export default function Activities() {
         open={openActivity !== undefined}
         onClose={() => setOpenId(null)}
         label={openActivity ? openActivity.name : 'Activity'}
-        // Full-screen sheet on a phone, right-hand drawer from `sm` up — the same component
-        // either way, with the difference expressed entirely in CSS.
         className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto sm:mr-0 sm:ml-auto sm:w-[30rem]"
       >
         {openActivity &&
@@ -445,7 +361,6 @@ export default function Activities() {
                 longest={stats.longest}
                 startedAt={startedAt}
                 todayTotal={dayTotals.perActivity.get(openActivity.id) ?? 0}
-                // Every activity can hold time now, so an entry can be moved onto any of them.
                 timedActivities={visible}
                 now={now}
                 onDayActivate={(dayKey) => toggleDay(openActivity, stats, dayKey)}
@@ -478,8 +393,6 @@ export default function Activities() {
         open={draft !== null}
         onClose={() => setDraft(null)}
         label={draft?.id ? 'Edit activity' : 'New activity'}
-        // The dialog is the scroll container, so a tall form on a short screen produces one
-        // scrollbar rather than nesting a second one inside it.
         className="m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         {draft && (
@@ -500,32 +413,15 @@ export default function Activities() {
 
 type ActivityStats = {
   amounts: Map<DateKey, number>
-  /**
-   * The sheet's contribution grid amounts — always the check-offs, since the sheet always draws
-   * the grid. The same as `amounts` when the check-off is scored; the completions directly when
-   * time is, because `amounts` is then milliseconds.
-   */
   gridAmounts: Map<DateKey, number>
-  /**
-   * day → milliseconds tracked, which is *why* some of those squares are filled. Tapping one of
-   * those days cannot clear it, so the screen needs the amount to say what is holding it.
-   */
   trackedDays: Map<DateKey, number>
-  /** Progress inside the current period of the activity's own target. */
   thisPeriod: number
-  /** Progress inside the current week, for the card's weekly progress line. */
   thisWeek: number
   streak: number
   longest: number
   total: number
 }
 
-/**
- * Everything a card and the sheet need about one activity, from the one read the screen did.
- *
- * The measure is not branched on here — `dayAmounts` already erased it — except to choose what
- * "total" means: a count of days for a check-off, a sum of time for a timer.
- */
 function summariseActivity(
   activity: Activity,
   entries: Entry[],
@@ -536,17 +432,12 @@ function summariseActivity(
   const days = horizon.flatMap((week) => dayWindowsIn(week))
   const amounts = dayAmounts(activity, entries, completions, days, now)
 
-  // The check-off grid's squares. The sheet always draws this grid, so it is always the
-  // check-offs: `amounts` already is them when the check-off is the scored axis; when time is,
-  // `amounts` is milliseconds, so the squares come from the check-offs directly.
   const gridAmounts =
     activity.measure === 'count'
       ? amounts
       : completionAmounts(activity.id, entries, completions, days, now)
   const trackedDays = trackedByDay(activity.id, entries, days, now)
 
-  // With no target of its own an activity is streaked by the day against any amount at all,
-  // which is what a filled square already means.
   const period = activity.targetPeriod ?? 'day'
   const target = targetAt(activity, period) ?? 1
   const scored = periodAmounts(amounts, trailingWindows(now, period, STREAK_PERIODS[period]))
@@ -557,12 +448,7 @@ function summariseActivity(
 
   const total =
     activity.measure === 'count'
-      ? // Days done, which is exactly the keys of the map the grid is drawn from — the ticked
-        // ones and the ones the timer credited. Counting the `done` rows instead would put the
-        // total and the streak beside each other disagreeing, since only one of them saw the
-        // tracked days. All-time for a tick (check-offs are read whole) and horizon-bounded for
-        // a tracked day, which is the bound on the time side everywhere.
-        amounts.size
+      ? amounts.size
       : [...amounts.values()].reduce((sum, amount) => sum + amount, 0)
 
   return {
@@ -577,24 +463,9 @@ function summariseActivity(
   }
 }
 
-/**
- * Whether a day currently reads as checked off, which is what a tap on it inverts.
- *
- * Not a lookup in the completions table: `gridAmounts` is what the square on screen was drawn
- * from, and it credits a day the timer ran on as well as one that was ticked. Flipping the
- * stored row instead would make the first tap on a timer-credited day appear to do nothing.
- */
+/** Reads `gridAmounts`, not the completions row: flipping the stored row makes the first tap on a timer-credited day do nothing. */
 const checked = (stats: ActivityStats, day: DateKey) => (stats.gridAmounts.get(day) ?? 0) > 0
 
-/**
- * Every visible card in one grid, habits and timers mixed, reorderable by drag while `editing`.
- *
- * The grid's default `stretch` is what lets the two kinds share it. There were two zones while
- * the grid aligned cards to the top, because a short timer card beside a tall habit card left
- * dead space under it; stretched, every card in a row is the row's height and the timer card's
- * readout centres in what it is given. So the order the owner chose is the only order.
- * `rectSortingStrategy` is the grid-aware one, so the cards reflow across rows as one moves.
- */
 function ActivityGrid({
   activities,
   editing,
@@ -609,7 +480,6 @@ function ActivityGrid({
   renderCard: (activity: Activity) => ReactNode
 }) {
   const sensors = useSensors(
-    // A few pixels of travel before a drag starts, so a press meant as a tap does not jump.
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
@@ -622,9 +492,6 @@ function ActivityGrid({
     if (from !== -1 && to !== -1) onReorder(arrayMove(ids, from, to))
   }
 
-  // The smallest a card's column may shrink to before the grid wraps to fewer of them. A shorter
-  // card wants a narrower column, so compact packs more across as well as down. `min(…,100%)`
-  // keeps a single card from overflowing a hand's-width screen.
   const minColumn = compact ? '15rem' : '20rem'
 
   return (
@@ -647,12 +514,6 @@ function ActivityGrid({
   )
 }
 
-/**
- * A card in its sortable slot. Outside reorder mode it is an ordinary card. Inside it, the whole
- * card becomes the drag handle and its own controls go `inert`, so a press starts a drag rather
- * than toggling a day or a timer — which is the reason reordering is a mode and not always on.
- * Works with mouse, touch and keyboard.
- */
 function SortableCard({
   id,
   editing,
@@ -685,13 +546,11 @@ function SortableCard({
       <div
         {...attributes}
         {...listeners}
-        // `touch-none` so a touch-drag reorders the card instead of scrolling the page under it.
+        // `touch-none` so a touch-drag reorders the card instead of scrolling the page.
         className={`focus-ring h-full touch-none rounded-2xl ${
           isDragging ? 'cursor-grabbing opacity-80 shadow-lg shadow-black/40' : 'cursor-grab'
         }`}
       >
-        {/* `inert` lifts the card's own buttons out of pointer, focus and the a11y tree while it
-            is a handle; the class also drops them from the pointer path so the press lands here. */}
         <div className="pointer-events-none h-full" inert>
           {children}
         </div>

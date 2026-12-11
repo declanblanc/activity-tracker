@@ -1,11 +1,3 @@
-/**
- * Settings.
- *
- * The Data section is the only way data leaves or enters the device: a JSON backup
- * that round-trips exactly, a CSV for a spreadsheet, an import that merges a backup in,
- * and a replace that overwrites everything with one. Everything it calls lives in
- * `data/transfer.ts` — this screen knows nothing about sentinels, formats or transactions.
- */
 import { X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -16,14 +8,9 @@ import { syncNow } from '../data/sync.ts'
 import { exportCsv, exportJson, importJson, restoreJson } from '../data/transfer.ts'
 import { toDateTimeInput } from '../lib/time.ts'
 
-/**
- * One status line at a time, tagged with the section that produced it. Without `section` a sync
- * failure reports itself under the Data buttons, which is where the reader is not looking.
- */
 type Section = 'data' | 'app' | 'sync' | 'delete' | 'seed'
 type Status = { tone: 'ok' | 'error'; message: string; section: Section } | null
 
-/** The word the owner must type before the wipe is allowed to fire. */
 const DELETE_CONFIRMATION = 'confirm'
 
 export default function Settings() {
@@ -32,17 +19,11 @@ export default function Settings() {
   const fileInput = useRef<HTMLInputElement>(null)
   const restoreInput = useRef<HTMLInputElement>(null)
   const [token, setToken] = useState(() => getPref('syncToken'))
-  // Held in state rather than read on each render, so a sync started here updates the line
-  // beneath it. `SyncAgent`'s background runs are not reflected until the screen is reopened,
-  // which is the whole cost of not putting a device setting into Dexie.
   const [lastSyncAt, setLastSyncAt] = useState(() => getPref('lastSyncAt'))
-  // The delete gate is two steps: an initial button reveals the text input, and the wipe only
-  // fires once the owner has typed the confirmation word into it.
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const deleteConfirmed = deleteConfirmation.trim().toLowerCase() === DELETE_CONFIRMATION
 
-  /** Every button here can fail on a full disk or a bad file; none may leave the screen stuck. */
   async function run(section: Section, job: () => Promise<string>) {
     setBusy(true)
     setStatus(null)
@@ -69,7 +50,6 @@ export default function Settings() {
       return token.trim().length === 0 ? 'Sync turned off on this device.' : 'Sync token saved.'
     })
 
-  /** Saves first, so "Sync now" works on a token that was typed but not yet saved. */
   async function syncAndReport(): Promise<string> {
     setPref('syncToken', token.trim())
     const { syncedAt } = await syncNow()
@@ -86,15 +66,9 @@ export default function Settings() {
         `${completions} ${plural(completions, 'check-off', 'check-offs')}.`
       )
     })
-    // Clear the input so re-picking the same file fires `change` again.
     if (fileInput.current) fileInput.current.value = ''
   }
 
-  /**
-   * Restore overwrites everything, so it is confirmed before it runs — a wrong file here loses
-   * whatever is on the device. Unlike import, this makes the backup win even over newer records,
-   * which is the point: it brings back anything deleted since the backup was taken.
-   */
   async function restoreFile(file: File) {
     const proceed = window.confirm(
       `Replace ALL current data with “${file.name}”?\n\n` +
@@ -114,12 +88,7 @@ export default function Settings() {
     if (restoreInput.current) restoreInput.current.value = ''
   }
 
-  /**
-   * Replace everything with the generated sample database.
-   *
-   * Imported dynamically, and only from inside this dev-only branch, so the seed and the year of
-   * history it writes never reach a production bundle.
-   */
+  /** Imported dynamically from this dev-only branch so the seed never reaches a production bundle. */
   const seedEverything = () => {
     const proceed = window.confirm(
       'Replace ALL current data with the sample database?\n\n' +
@@ -140,17 +109,13 @@ export default function Settings() {
   const deleteEverything = () =>
     void run('delete', async () => {
       await deleteAllData()
-      // Reset the gate so the section returns to its resting state behind the status line.
       setConfirmingDelete(false)
       setDeleteConfirmation('')
       return 'Deleted all activities, entries and check-offs from this device.'
     })
 
   return (
-    // Mostly explanatory prose, so it is capped at a readable line length.
     <section className="screen-pad mx-auto w-full max-w-2xl">
-      {/* Settings is opened from the cog over Activities, so it closes back to it, from the same
-          corner the cog sits in. */}
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold text-ink">Settings</h1>
         <IconLink to="/" label="Close settings">
@@ -241,8 +206,6 @@ export default function Settings() {
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input
-            // A secret, so it is not left legible on a screen someone else can see. Pasting into
-            // a password field still works everywhere.
             type="password"
             value={token}
             onChange={(event) => setToken(event.target.value)}
@@ -268,9 +231,6 @@ export default function Settings() {
         <StatusLine status={status} section="sync" />
       </Section>
 
-      {/* Dev only: a full year of believable history, so working on a screen does not start
-          with tapping activities in. `import.meta.env.DEV` is a literal at build time, so the
-          whole section and its dynamic import are dropped from a production build. */}
       {import.meta.env.DEV && (
         <Section title="Sample data">
           <p className="text-sm text-ink-muted">
@@ -324,11 +284,6 @@ export default function Settings() {
   )
 }
 
-/**
- * Ask the service worker to look for a new build now. A found update installs and waits;
- * there is no in-app prompt for it, so it takes over the next time the app is reopened.
- * This only reports whether the search turned anything up.
- */
 async function checkForUpdate(): Promise<string> {
   const registration = await navigator.serviceWorker?.getRegistration()
   if (!registration) return 'This copy is not installed, so there is nothing to update.'
@@ -336,7 +291,6 @@ async function checkForUpdate(): Promise<string> {
   try {
     await registration.update()
   } catch {
-    // Offline is the normal case for this app, not an error worth a stack trace.
     return 'Could not check for updates without a connection.'
   }
   return registration.installing || registration.waiting
@@ -344,7 +298,7 @@ async function checkForUpdate(): Promise<string> {
     : 'You are on the latest version.'
 }
 
-/** Hand the browser a file. Revoking on the next frame keeps Safari's download alive. */
+/** Revoking on the next frame keeps Safari's download alive. */
 function download(name: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }))
   const link = document.createElement('a')
@@ -356,7 +310,6 @@ function download(name: string, text: string, type: string): void {
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many)
 
-/** The outcome of the last button pressed, shown under the section whose button it was. */
 function StatusLine({ status, section }: { status: Status; section: Section }) {
   if (!status || status.section !== section) return null
 

@@ -10,20 +10,8 @@ import Button, { IconButton } from './ui/Button.tsx'
 import Meter from './ui/Meter.tsx'
 import Stat from './ui/Stat.tsx'
 
-/** A full year of columns. The strip scrolls, so a narrow drawer still shows all of it. */
 const SHEET_WEEKS = 53
 
-/**
- * Everything about one activity, and everything you can do to it other than run it from the
- * dashboard: the year grid, the streaks, edit, reorder, archive, delete.
- *
- * One component with a branch, unlike the cards — and the asymmetry is deliberate. On a card
- * the measure-specific part is most of the interactive surface; here it is one block among six,
- * so splitting would duplicate sixty lines to vary fifteen.
- *
- * The sheet, not a route, wins the tap on a card's title: it opens over the grid with no route
- * change.
- */
 export default function ActivitySheet({
   activity,
   amounts,
@@ -47,25 +35,14 @@ export default function ActivitySheet({
 }: {
   activity: Activity
   amounts: Map<DateKey, number>
-  /**
-   * Every timed activity, for the entry form's own picker — which is what still allows an entry
-   * to be moved to a different activity. Doing so makes the row leave this list, correctly.
-   */
   timedActivities: Activity[]
   today: DateKey
   now: number
-  /** Progress inside the current period of the activity's own target. */
   thisPeriod: number
   streak: number
   longest: number
-  /** Present exactly when the activity is running: when the current session began. */
   startedAt?: number
-  /** Time logged against this activity today, the running session included. */
   todayTotal: number
-  /**
-   * Fill the day in or clear it, returning the reason it could not be cleared — tracked time
-   * checks a day off outright, and that is the one thing a tap here cannot undo.
-   */
   onDayActivate: (day: DateKey) => string | undefined
   onStart: () => void
   onStop: () => void
@@ -76,14 +53,11 @@ export default function ActivitySheet({
   onDelete: () => void
   onClose: () => void
 }) {
-  // Why the last tap on a square changed nothing, shown under the grid. Held here rather than on
-  // the screen because it belongs to the sheet's lifetime: closing the sheet forgets it, like the
-  // half-typed entry correction beside it.
+  // Closing the sheet forgets this, like the half-typed entry correction.
   const [dayNote, setDayNote] = useState<string>()
   const activateDay = (day: DateKey) => setDayNote(onDayActivate(day))
 
   const weeklyTarget = targetAt(activity, 'week')
-  // A streak is counted in whichever period the activity is scored by.
   const streakUnit = activity.targetPeriod === 'week' ? 'weeks' : 'days'
 
   return (
@@ -112,8 +86,6 @@ export default function ActivitySheet({
 
       <GoalLine activity={activity} thisPeriod={thisPeriod} />
 
-      {/* Running controls live here for every activity — the sheet is where any activity's time
-          is logged, whatever its card shows — so a timer can be started without closing it. */}
       {!activity.archived && (
         <div className="mt-4 flex items-center gap-2">
           <IconButton
@@ -130,18 +102,11 @@ export default function ActivitySheet({
         </div>
       )}
 
-      {/* No "Total": time spent over any span is the section below, and a lone all-time figure
-          beside it answered no question anyone asked. */}
       <dl className="mt-5 grid grid-cols-2 gap-2">
         <Stat label="Current" value={streak} unit={streakUnit} />
         <Stat label="Longest" value={longest} unit={streakUnit} />
       </dl>
 
-      {/* Both axes, always — the sheet is the full view of an activity whatever its card shows.
-          The contribution grid and the time spent are two different readings, so both appear; the
-          goal axis leads. A square that is merely on or off throws away the quantity, which is why
-          time keeps its own section rather than folding into the grid. The measure only decides
-          the order, never what is computed. */}
       {activity.measure === 'count' ? (
         <>
           <HistoryGrid
@@ -158,8 +123,6 @@ export default function ActivitySheet({
       ) : (
         <>
           <TimeSpent activity={activity} timedActivities={timedActivities} now={now} />
-          {/* No weekly target here: a timer-led goal is in hours, which the days grid has nothing
-              to score against — the squares are pure presence. */}
           <HistoryGrid
             activity={activity}
             amounts={amounts}
@@ -176,9 +139,7 @@ export default function ActivitySheet({
           Edit
         </Button>
 
-        {/* "Earlier" and "later", not up and down: the dashboard is an auto-filling grid, so
-            on a three-column layout "up" moves a card left. Order is linear in DOM order,
-            which makes earlier/later the only axis that is true at every width. */}
+        {/* Earlier/later, not up/down: the dashboard grid auto-fills, so "up" can mean left. */}
         <IconButton
           label={`Move ${activity.name} earlier`}
           variant="quiet"
@@ -199,8 +160,7 @@ export default function ActivitySheet({
         <Button variant="quiet" onClick={onArchive} className="ml-auto">
           {activity.archived ? 'Unarchive' : 'Archive'}
         </Button>
-        {/* The only route to a delete. A destructive action gets a deliberate, labelled
-            button, not a gesture the card can misread. */}
+        {/* The only route to a delete: a labelled button, never a gesture. */}
         <Button variant="danger" onClick={onDelete}>
           Delete
         </Button>
@@ -209,12 +169,6 @@ export default function ActivitySheet({
   )
 }
 
-/**
- * The contribution grid, and the note that its squares are editable.
- *
- * Shared by a check-off's "Past year" and a hybrid timer's "Checked off": the same grid, the same
- * tap-to-fill, differing only in heading and whether a weekly target shades the columns.
- */
 function HistoryGrid({
   activity,
   amounts,
@@ -229,7 +183,6 @@ function HistoryGrid({
   today: DateKey
   weeklyTarget?: number
   heading: string
-  /** Why the last tap changed nothing, in place of the hint that says taps do something. */
   note?: string
   onDayActivate: (day: DateKey) => void
 }) {
@@ -255,12 +208,10 @@ function HistoryGrid({
   )
 }
 
-/** What the activity is aiming for, and how far into the current period it is. */
 function GoalLine({ activity, thisPeriod }: { activity: Activity; thisPeriod: number }) {
   const target = activity.targetAmount
   if (!target || !activity.targetPeriod) return null
 
-  // A daily check-off is "once a day", never "1 day a day".
   if (activity.measure === 'count' && activity.targetPeriod === 'day') {
     return <p className="mt-4 text-sm text-ink-muted">Goal: once a day.</p>
   }
@@ -274,17 +225,12 @@ function GoalLine({ activity, thisPeriod }: { activity: Activity; thisPeriod: nu
     <div className="mt-4">
       <p className="text-sm text-ink-muted">
         Goal: {goal} {per}
-        {/* The day scale has no "so far": a daily goal's progress is the timer reading right
-            below it, which says the same thing. */}
         {activity.targetPeriod !== 'day' && ` — ${so_far} so far this ${activity.targetPeriod}`}.
         {left > 0 && ` ${formatAmount(activity.measure, left)} to go!`}
       </p>
-      {/* Only a timed goal gets a bar: a check-off's progress is already the grid, square by
-          square, and a second reading of the same days would just be noise. */}
       {activity.measure === 'duration' && (
         <Meter fraction={thisPeriod / target} color={activity.color} />
       )}
     </div>
   )
 }
-

@@ -45,7 +45,6 @@ describe('applyGoalShape', () => {
     }
   })
 
-  // The decoupling, pinned: the goal picks the scored axis, not the card.
   it('leaves the display mode alone', () => {
     for (const shape of GOAL_SHAPES) {
       expect(applyGoalShape({ ...base, display: 'timer' }, shape.value).display).toBe('timer')
@@ -64,8 +63,6 @@ describe('goal on/off', () => {
   })
 
   it('takes the scored axis from the display mode when the goal is off', () => {
-    // No goal means no separate axis to set: a Timer sums time, a Habit counts days. The
-    // draft's own `measure` is ignored — the card decides.
     expect(toInput({ ...base, hasGoal: false, display: 'timer', measure: 'count' }).measure).toBe(
       'duration',
     )

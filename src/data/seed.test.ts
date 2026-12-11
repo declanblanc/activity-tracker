@@ -13,7 +13,7 @@ const now = new Date('2026-08-18T20:00:00-07:00').getTime()
 const DAY = 24 * 60 * 60 * 1000
 
 beforeEach(async () => {
-  // `deleteAllData` writes a pref, and the node environment has no `localStorage`.
+  // deleteAllData writes a pref; node has no localStorage.
   const store = new Map<string, string>()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => store.get(key) ?? null,
@@ -39,8 +39,6 @@ describe('seedSampleData', () => {
   })
 
   it('is deterministic, so two runs write the same history', async () => {
-    // Ids are not part of it: activities get a fresh uuid each time, exactly as they do when
-    // the owner adds one. What repeats is which days were kept, cleared and tracked.
     const shape = async () => {
       const completions = await getCompletions()
       const entries = await getEntriesInRange(0, OPEN_ENTRY_END)
@@ -75,8 +73,6 @@ describe('seedSampleData', () => {
   })
 
   it('leaves a day tracked but never ticked, which is what credits it from the clock', async () => {
-    // The whole point of the hybrid activity in the seed: the check-off grid has to be showing
-    // days no `Completion` row accounts for, or the credit path is not being exercised at all.
     await seedSampleData(now)
 
     const completions = await getCompletions()

@@ -20,12 +20,11 @@ import {
   yearWindow,
 } from './time.ts'
 
-// The suite is pinned to America/Los_Angeles by vite.config.ts. Every assertion below
+// Pinned to America/Los_Angeles by vite.config.ts; DST assertions need a zone that observes it.
 // about DST is only meaningful in a zone that observes it.
 
 const HOUR = 60 * 60 * 1000
 
-/** Local wall-clock time in the suite's pinned zone. */
 const local = (iso: string) => new Date(iso).getTime()
 
 afterEach(() => {
@@ -58,9 +57,6 @@ describe('weekWindow', () => {
   })
 
   it('starts on a Sunday, which is what the heat grid’s columns assume', () => {
-    // Pinned rather than left to the locale: `weekGrid` puts Sunday in row 0, and if
-    // scoring moved to Monday a shaded column would report a different week than the
-    // goals panel.
     const { start } = weekWindow(local('2026-07-31T09:00:00-07:00'))
     expect(new Date(start).getDay()).toBe(0)
     expect(weekdayOf(dateKey(start))).toBe(0)
@@ -120,7 +116,7 @@ describe('trailingWindows', () => {
     const days = trailingWindows(local('2026-03-10T12:00:00-07:00'), 'day', 4)
     expect(days.map((day) => day.end - day.start)).toEqual([
       24 * HOUR,
-      23 * HOUR, // spring forward
+      23 * HOUR,
       24 * HOUR,
       24 * HOUR,
     ])
@@ -146,12 +142,10 @@ describe('dayWindowsIn', () => {
   })
 
   it('steps a DST week as seven real days, not 168 fixed hours', () => {
-    // Stepping by a constant 24h would either skip Mar 8 or emit it twice. Mar 8 is the
-    // second Sunday in March, so the transition day is also the day the week starts on.
     const days = dayWindowsIn(weekWindow(local('2026-03-10T12:00:00-07:00')))
     expect(days).toHaveLength(7)
     expect(days.map((day) => day.end - day.start)).toEqual([
-      23 * HOUR, // Mar 8, spring forward
+      23 * HOUR,
       24 * HOUR,
       24 * HOUR,
       24 * HOUR,
@@ -173,8 +167,7 @@ describe('dateKey', () => {
   })
 
   it('names the local day, not the UTC one', () => {
-    // 23:00 on Aug 3 in Los Angeles is already Aug 4 in UTC. `toISOString().slice(0, 10)`
-    // would report Aug 4 and fill in tomorrow's square.
+    // 23:00 on Aug 3 in Los Angeles is already Aug 4 in UTC.
     const at = local('2026-08-04T06:00:00Z')
     expect(dateKey(at)).toBe('2026-08-03')
     expect(new Date(at).toISOString().slice(0, 10)).toBe('2026-08-04')
@@ -215,7 +208,6 @@ describe('parseKey', () => {
 })
 
 describe('shiftKey across DST', () => {
-  // Both of these are wrong if days are stepped by adding 86_400_000 milliseconds.
   it('does not repeat a day when the clocks fall back', () => {
     // Nov 1 2026 gains an hour, so local midnight + 24h is still Nov 1 (23:00).
     expect(shiftKey('2026-11-01', 1)).toBe('2026-11-02')
@@ -239,8 +231,8 @@ describe('shiftKey across DST', () => {
 
 describe('weekdayOf', () => {
   it('reports Sunday as 0', () => {
-    expect(weekdayOf('2026-08-02')).toBe(0) // a Sunday
-    expect(weekdayOf('2026-08-03')).toBe(1) // the Monday after
+    expect(weekdayOf('2026-08-02')).toBe(0)
+    expect(weekdayOf('2026-08-03')).toBe(1)
   })
 })
 
@@ -283,7 +275,6 @@ describe('slicesOf', () => {
   })
 
   it("clips a month's edge weeks to the month, so they add up to it", () => {
-    // December 2026 starts on a Tuesday and ends on a Thursday.
     const month = monthWindow(at)
     const weeks = slicesOf(month, 'month')
     expect(weeks).toHaveLength(5)

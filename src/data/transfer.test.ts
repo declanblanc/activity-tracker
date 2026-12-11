@@ -1,8 +1,3 @@
-// Export and import are the two places the sentinel encoding crosses out of `data/`,
-// and the only place a whole database is written in one go. Both failure modes are
-// quiet: a sentinel that leaks reads as an entry ending in the year 287396, and a
-// half-applied import corrupts the record it was meant to restore. The round-trip and
-// the rejections are therefore exercised against a real (in-memory) IndexedDB.
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db.ts'
@@ -72,7 +67,6 @@ function completion(fields: Partial<Completion> = {}): Completion {
 
 const parseExport = async () => JSON.parse(await exportJson()) as TransferFile
 
-/** A file the validator accepts, so each test can break exactly one thing. */
 function file(overrides: Partial<TransferFile> = {}): string {
   return JSON.stringify({
     formatVersion: FORMAT_VERSION,
@@ -138,8 +132,6 @@ describe('exportJson', () => {
     await importJson(backup)
     expect((await db.activities.get('activity-1'))?.display).toBe('timer')
 
-    // A file written before the field existed carries none, and must still import — `displayMode`
-    // reads the measure for such a record.
     await db.activities.clear()
     await importJson(file())
     expect((await db.activities.get('activity-1'))?.display).toBeUndefined()
@@ -265,8 +257,6 @@ describe('importJson', () => {
     expect((await db.entries.get('entry-1'))?.endedAt).toBe(OPEN_ENTRY_END)
   })
 
-  // Refusing the batch would wedge sync permanently: the same pair arrives on every later
-  // attempt. The later start stays open and the earlier one is closed where it began.
   it('closes the earlier timer when an import would leave two open for one activity', async () => {
     await db.entries.add(entry({ id: 'local-open', startedAt: T0, endedAt: OPEN_ENTRY_END }))
 
@@ -282,7 +272,7 @@ describe('importJson', () => {
     expect((await db.entries.get('imported-open'))?.endedAt).toBe(OPEN_ENTRY_END)
   })
 
-  // Identical starts leave no interval to close, and an entry may not end when it begins.
+    // Identical starts leave no interval to close.
   it('tombstones the duplicate when two open timers share a start instant', async () => {
     await db.entries.add(entry({ id: 'local-open', startedAt: T0, endedAt: OPEN_ENTRY_END }))
 
@@ -328,9 +318,6 @@ describe('importJson', () => {
 
 describe('completions across the file boundary', () => {
   it('round-trips `done: false` through JSON in both directions', async () => {
-    // The highest-value assertion in this file. A cleared day is a recorded decision, and
-    // `done ?? true` or `!!done` anywhere on either path would turn it back into a
-    // completed one — silently rewriting history on every backup restore.
     await db.completions.bulkAdd([
       completion({ day: '2026-01-15', done: true }),
       completion({ day: '2026-01-16', done: false }),
@@ -372,7 +359,6 @@ describe('completions across the file boundary', () => {
   })
 
   it('recomputes the id rather than trusting the file’s', async () => {
-    // A mismatched id would otherwise let one activity-day hold two rows.
     await importJson(
       file({
         completions: [
@@ -388,8 +374,6 @@ describe('completions across the file boundary', () => {
   })
 
   it('keeps the newer check-off when the day already exists locally', async () => {
-    // Last write wins per day, which is what makes re-importing a stale backup safe: it
-    // cannot roll back a day that was cleared after the backup was taken.
     await db.completions.add(completion({ day: '2026-01-15', done: false, updatedAt: T0 + HOUR }))
 
     await importJson(
@@ -473,8 +457,6 @@ describe('completions across the file boundary', () => {
 
 describe('restoreJson', () => {
   it('brings back a record deleted after the backup was made', async () => {
-    // The account has the activity deleted, with a newer stamp than the backup — exactly the case
-    // where importJson keeps the tombstone and the backup is a silent no-op.
     await db.activities.add(activity({ deletedAt: T0 + HOUR, updatedAt: T0 + HOUR }))
 
     const before = Date.now()
@@ -482,7 +464,6 @@ describe('restoreJson', () => {
 
     const restored = await db.activities.get('activity-1')
     expect(restored?.deletedAt).toBe(NOT_DELETED)
-    // Restamped to now, so the restore also beats the tombstone on the next sync, not only here.
     expect(restored?.updatedAt).toBeGreaterThanOrEqual(before)
     expect(restored?.updatedAt).toBeGreaterThan(T0 + HOUR)
   })

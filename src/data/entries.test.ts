@@ -1,7 +1,3 @@
-// The two reads below are the ones that fail *silently* when written the obvious
-// way: a null `endedAt` disappears from its index, and a window anchored on
-// `startedAt` drops intervals that began before the window. Both need a real
-// IndexedDB to catch, so this suite runs against an in-memory one.
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db.ts'
@@ -171,8 +167,6 @@ describe('stopActivity below the tracking floor', () => {
     const { discarded } = await stopActivity('activity-1', DAY_START + MIN_TRACKED_MS - 1)
 
     expect(discarded).toBe(true)
-    // Gone from every read, but still a closed row carrying a tombstone rather than a
-    // physically removed one.
     expect(await getEntry(started.id)).toBeUndefined()
     expect(await getOpenEntries()).toEqual([])
     const raw = await db.entries.get(started.id)
@@ -390,8 +384,7 @@ describe('saveEntry same-activity merge', () => {
     const middle = entry({ startedAt: DAY_START + 9 * HOUR, endedAt: DAY_START + 10.5 * HOUR })
     await db.entries.bulkAdd([early, middle])
 
-    // 10:00–11:00 overlaps only `middle`; absorbing it reaches back to 09:00, which
-    // then overlaps `early`.
+    // 10:00-11:00 overlaps only `middle`; absorbing it reaches back to overlap `early`.
     const saved = await saveEntry({
       activityId: 'activity-1',
       startedAt: DAY_START + 10 * HOUR,
