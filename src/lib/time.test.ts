@@ -4,7 +4,9 @@ import {
   dayWindow,
   dayWindowsIn,
   formatKey,
+  formatTimestamp,
   fromDateTimeInput,
+  HOUR,
   monthWindow,
   parseKey,
   periodWindow,
@@ -15,17 +17,13 @@ import {
   toDateTimeInput,
   todayKey,
   trailingWindows,
-  weekdayOf,
+  weekStartKey,
   weekWindow,
   yearWindow,
 } from './time.ts'
+import { local } from './testing.ts'
 
 // Pinned to America/Los_Angeles by vite.config.ts; DST assertions need a zone that observes it.
-// about DST is only meaningful in a zone that observes it.
-
-const HOUR = 60 * 60 * 1000
-
-const local = (iso: string) => new Date(iso).getTime()
 
 afterEach(() => {
   vi.useRealTimers()
@@ -59,7 +57,6 @@ describe('weekWindow', () => {
   it('starts on a Sunday, which is what the heat grid’s columns assume', () => {
     const { start } = weekWindow(local('2026-07-31T09:00:00-07:00'))
     expect(new Date(start).getDay()).toBe(0)
-    expect(weekdayOf(dateKey(start))).toBe(0)
   })
 
   it('is an hour short across the spring-forward week', () => {
@@ -103,14 +100,15 @@ describe('trailingWindows', () => {
     expect(days.map((day) => new Date(day.start).getDate())).toEqual([29, 30, 31])
   })
 
-  it('leaves no gap or overlap between neighbouring windows', () => {
-    for (const period of ['day', 'week', 'month'] as const) {
+  it.each(['day', 'week', 'month'] as const)(
+    'leaves no gap or overlap between neighbouring %s windows',
+    (period) => {
       const windows = trailingWindows(at, period, 5)
       for (let i = 1; i < windows.length; i++) {
         expect(windows[i].start).toBe(windows[i - 1].end)
       }
-    }
-  })
+    },
+  )
 
   it('keeps every window a real local period across a DST transition', () => {
     const days = trailingWindows(local('2026-03-10T12:00:00-07:00'), 'day', 4)
@@ -121,8 +119,11 @@ describe('trailingWindows', () => {
       24 * HOUR,
     ])
   })
+})
 
+describe('periodWindow', () => {
   it('dispatches to the window of the named period', () => {
+    const at = local('2026-07-31T09:00:00-07:00')
     expect(periodWindow(at, 'day')).toEqual(dayWindow(at))
     expect(periodWindow(at, 'week')).toEqual(weekWindow(at))
     expect(periodWindow(at, 'month')).toEqual(monthWindow(at))
@@ -229,10 +230,20 @@ describe('shiftKey across DST', () => {
   })
 })
 
-describe('weekdayOf', () => {
-  it('reports Sunday as 0', () => {
-    expect(weekdayOf('2026-08-02')).toBe(0)
-    expect(weekdayOf('2026-08-03')).toBe(1)
+describe('weekStartKey', () => {
+  it.each([
+    ['2026-08-05', '2026-08-02'],
+    ['2026-08-02', '2026-08-02'],
+    ['2026-08-01', '2026-07-26'],
+    ['2026-03-10', '2026-03-08'],
+    ['2026-11-07', '2026-11-01'],
+  ])('puts %s in the week starting %s', (key, start) => {
+    expect(weekStartKey(key)).toBe(start)
+  })
+
+  it('agrees with weekWindow', () => {
+    const at = local('2026-07-31T09:00:00-07:00')
+    expect(weekStartKey(dateKey(at))).toBe(dateKey(weekWindow(at).start))
   })
 })
 
@@ -253,6 +264,14 @@ describe('datetime-local conversion', () => {
   it('reads an incomplete value as NaN rather than as some other time', () => {
     expect(fromDateTimeInput('')).toBeNaN()
     expect(fromDateTimeInput('2026-07-31T')).toBeNaN()
+  })
+})
+
+describe('formatTimestamp', () => {
+  it('is the datetime-local value with a space for the T', () => {
+    const at = local('2026-07-31T09:45:00-07:00')
+    expect(formatTimestamp(at)).toBe('2026-07-31 09:45')
+    expect(formatTimestamp(at)).toBe(toDateTimeInput(at).replace('T', ' '))
   })
 })
 

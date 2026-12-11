@@ -51,11 +51,11 @@ import {
   type Period,
 } from '../data/types.ts'
 import { streaks, targetAt } from '../lib/accounting/goals.ts'
-import { periodTotals } from '../lib/accounting/totals.ts'
-import { completionAmounts, dayAmounts, periodAmounts, trackedByDay } from '../lib/days.ts'
+import { perActivityTotals } from '../lib/accounting/totals.ts'
+import { dayAmounts, isChecked, periodAmounts } from '../lib/days.ts'
 import { formatDuration } from '../lib/format.ts'
 import { nextColor } from '../lib/palette.ts'
-import { dayWindow, dayWindowsIn, formatKey, periodWindow, trailingWindows } from '../lib/time.ts'
+import { dayWindow, dayWindowsIn, formatKey, trailingWindows } from '../lib/time.ts'
 import { useNow } from '../lib/useNow.ts'
 import { useToday } from '../lib/useToday.ts'
 
@@ -112,7 +112,7 @@ export default function Activities() {
     openEntries.map((entry) => [entry.activityId, entry.startedAt]),
   )
 
-  const dayTotals = periodTotals(entries, day, now)
+  const dayTotals = perActivityTotals(entries, day, now)
 
   const summarise = (activity: Activity) =>
     summariseActivity(activity, entries, completions, horizon, now)
@@ -166,7 +166,8 @@ export default function Activities() {
       )
     }
 
-    void setCompletion(activity.id, dayKey, !checked(stats, dayKey))
+    // Reads `gridAmounts`, not the completions row: flipping the stored row makes the first tap on a timer-credited day do nothing.
+    void setCompletion(activity.id, dayKey, !isChecked(stats.gridAmounts, dayKey))
     return undefined
   }
 
@@ -222,7 +223,7 @@ export default function Activities() {
       <DurationCard
         {...shared}
         startedAt={startedAt}
-        todayTotal={dayTotals.perActivity.get(activity.id) ?? 0}
+        todayTotal={dayTotals.get(activity.id) ?? 0}
         compact={compact}
         onStart={() => void startActivity(activity.id)}
         onStop={() => void stop(activity.id)}
@@ -355,7 +356,7 @@ export default function Activities() {
                 longest={stats.longest}
                 total={stats.total}
                 startedAt={startedAt}
-                todayTotal={dayTotals.perActivity.get(openActivity.id) ?? 0}
+                todayTotal={dayTotals.get(openActivity.id) ?? 0}
                 timedActivities={visible}
                 now={now}
                 onDayActivate={(dayKey) => toggleDay(openActivity, stats, dayKey)}
@@ -407,7 +408,6 @@ export default function Activities() {
 }
 
 type ActivityStats = {
-  amounts: Map<DateKey, number>
   gridAmounts: Map<DateKey, number>
   trackedDays: Map<DateKey, number>
   thisPeriod: number
@@ -424,39 +424,28 @@ function summariseActivity(
   now: number,
 ): ActivityStats {
   const days = horizon.flatMap((week) => dayWindowsIn(week))
-  const amounts = dayAmounts(activity, entries, completions, days, now)
-
-  const gridAmounts =
-    activity.measure === 'count'
-      ? amounts
-      : completionAmounts(activity.id, entries, completions, days, now)
-  const trackedDays = trackedByDay(activity.id, entries, days, now)
+  const { amounts, checkOffs, tracked } = dayAmounts(activity, entries, completions, days, now)
 
   const period = activity.targetPeriod ?? 'day'
   const target = targetAt(activity, period) ?? 1
   const scored = periodAmounts(amounts, trailingWindows(now, period, STREAK_PERIODS[period]))
   const { current, longest } = streaks(scored, target, now)
 
-  const thisPeriod = periodAmounts(amounts, [periodWindow(now, period)])[0].total
+  // `trailingWindows` ends with `periodWindow(now, period)`.
+  const thisPeriod = scored[scored.length - 1].total
 
-  const total =
-    activity.measure === 'count'
-      ? amounts.size
-      : [...amounts.values()].reduce((sum, amount) => sum + amount, 0)
+  // A count activity's amounts are all 1, so this is its day count.
+  const total = [...amounts.values()].reduce((sum, amount) => sum + amount, 0)
 
   return {
-    amounts,
-    gridAmounts,
-    trackedDays,
+    gridAmounts: checkOffs,
+    trackedDays: tracked,
     thisPeriod,
     streak: current,
     longest,
     total,
   }
 }
-
-/** Reads `gridAmounts`, not the completions row: flipping the stored row makes the first tap on a timer-credited day do nothing. */
-const checked = (stats: ActivityStats, day: DateKey) => (stats.gridAmounts.get(day) ?? 0) > 0
 
 function ActivityGrid({
   activities,

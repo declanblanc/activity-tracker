@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import type { DateKey } from '../data/types.ts'
-import { GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
+import { isChecked } from '../lib/days.ts'
+import { columnTotals, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
 import { formatKey } from '../lib/time.ts'
 
 type DayCredit = 'none' | 'partial' | 'full'
@@ -20,18 +21,11 @@ export function HeatGrid({ color, amounts, today, weeks, weeklyTarget, onDayActi
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
 
-  // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores. */
+  // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores.
   const metWeeks = useMemo(() => {
     if (weeklyTarget === undefined) return []
-    return Array.from({ length: weeks }, (_, column) => {
-      let total = 0
-      for (let row = 0; row < 7; row++) {
-        const day = cells[column * 7 + row]
-        if (day !== null) total += amounts.get(day) ?? 0
-      }
-      return total >= weeklyTarget
-    })
-  }, [amounts, cells, weeks, weeklyTarget])
+    return columnTotals(cells, amounts).map((total) => total >= weeklyTarget)
+  }, [amounts, cells, weeklyTarget])
 
   useEffect(() => {
     const element = scroller.current
@@ -64,7 +58,7 @@ export function HeatGrid({ color, amounts, today, weeks, weeklyTarget, onDayActi
             return <div key={`empty-${index}`} aria-hidden="true" />
           }
 
-          const done = (amounts.get(day) ?? 0) > 0
+          const done = isChecked(amounts, day)
           const weekMet = metWeeks[Math.floor(index / 7)] ?? false
           // `partial`: the week hit its goal but this day was not logged, so a plain miss would misreport it.
           const credit: DayCredit = done ? 'full' : weekMet ? 'partial' : 'none'

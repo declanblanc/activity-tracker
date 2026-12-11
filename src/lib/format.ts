@@ -1,7 +1,5 @@
-import type { Measure, Period } from '../data/types.ts'
-import { dayWindow, type Span, type TimeWindow } from './time.ts'
-
-const MINUTE = 60 * 1000
+import type { Measure } from '../data/types.ts'
+import { dayWindow, MINUTE, type Span, type TimeWindow } from './time.ts'
 
 export function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000))
@@ -29,10 +27,6 @@ export function formatAmount(measure: Measure, amount: number, bare = false): st
 /** `'numeric'` hour, not `'2-digit'`: keeps lines short enough for a 375px row. */
 export function formatTime(at: number): string {
   return new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-}
-
-export function thisPeriod(scale: Period): string {
-  return { day: 'Today', week: 'This week', month: 'This month' }[scale]
 }
 
 export function formatSpan(window: TimeWindow, span: Span, now: number): string {

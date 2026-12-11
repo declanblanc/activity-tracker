@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest'
-import { weekGrid, weeksThatFit } from './heatStrip.ts'
-import { shiftKey, weekdayOf } from './time.ts'
+import { columnTotals, weekGrid, weeksThatFit } from './heatStrip.ts'
+import { parseKey, shiftKey } from './time.ts'
 
 // Columns are 13px wide with a 3px gap between them, so n weeks measure 16n - 3.
 const widthOf = (weeks: number) => weeks * 16 - 3
@@ -34,7 +34,7 @@ describe('weekGrid', () => {
     for (let column = 0; column < 4; column++) {
       const first = grid[column * 7]
       expect(first).not.toBeNull()
-      expect(weekdayOf(first!)).toBe(0)
+      expect(parseKey(first!).getDay()).toBe(0)
     }
   })
 
@@ -56,5 +56,26 @@ describe('weekGrid', () => {
   it('spans a DST transition without gaps or repeats', () => {
     const yearGrid = weekGrid('2026-12-31', 53).filter((key) => key !== null)
     expect(new Set(yearGrid).size).toBe(yearGrid.length)
+  })
+})
+
+describe('columnTotals', () => {
+  const grid = weekGrid('2026-08-03', 3)
+
+  it('sums each week column, skipping blank cells and missing days', () => {
+    const amounts = new Map([
+      ['2026-07-19', 1],
+      ['2026-07-25', 2],
+      ['2026-07-26', 1],
+      ['2026-08-02', 1],
+      ['2026-08-03', 1],
+      // After the end date, so not in the grid.
+      ['2026-08-04', 1],
+    ])
+    expect(columnTotals(grid, amounts)).toEqual([3, 1, 2])
+  })
+
+  it('gives one zero per column with nothing logged', () => {
+    expect(columnTotals(grid, new Map())).toEqual([0, 0, 0])
   })
 })

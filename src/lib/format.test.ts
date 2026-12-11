@@ -6,10 +6,8 @@ import {
   formatSlice,
   formatSpan,
 } from './format.ts'
-import { dayWindow, monthWindow, weekWindow, yearWindow } from './time.ts'
-
-const MINUTE = 60 * 1000
-const HOUR = 60 * MINUTE
+import { local } from './testing.ts'
+import { dayWindow, HOUR, MINUTE, monthWindow, weekWindow, yearWindow } from './time.ts'
 
 describe('formatElapsed', () => {
   it('pads minutes and seconds, and drops the hour field under an hour', () => {
@@ -41,7 +39,7 @@ describe('formatDuration', () => {
 
 describe('formatAmount', () => {
   it('writes a duration as a duration', () => {
-    expect(formatAmount('duration', 125 * 60 * 1000)).toBe('2h 5m')
+    expect(formatAmount('duration', 125 * MINUTE)).toBe('2h 5m')
   })
 
   it('writes a count as a number of days, singular when it is one', () => {
@@ -56,23 +54,22 @@ describe('formatAmount', () => {
 })
 
 describe('formatSpan', () => {
-  const now = new Date('2026-12-08T15:00:00-08:00').getTime()
-  const at = (iso: string) => new Date(iso).getTime()
+  const now = local('2026-12-08T15:00:00-08:00')
   // `formatRange` spaces its dash with thin spaces, which is the platform's business.
   const range = (text: string) => text.replace(/\s/g, ' ')
 
   it('names today and yesterday by name, and other days by date', () => {
     expect(formatSpan(dayWindow(now), 'day', now)).toBe('Today')
-    expect(formatSpan(dayWindow(at('2026-12-07T09:00:00-08:00')), 'day', now)).toBe('Yesterday')
-    expect(formatSpan(dayWindow(at('2026-12-04T09:00:00-08:00')), 'day', now)).toBe('Fri, Dec 4')
+    expect(formatSpan(dayWindow(local('2026-12-07T09:00:00-08:00')), 'day', now)).toBe('Yesterday')
+    expect(formatSpan(dayWindow(local('2026-12-04T09:00:00-08:00')), 'day', now)).toBe('Fri, Dec 4')
   })
 
   it('adds the year only to a day or week from another year', () => {
-    expect(formatSpan(dayWindow(at('2025-12-04T09:00:00-08:00')), 'day', now)).toBe(
+    expect(formatSpan(dayWindow(local('2025-12-04T09:00:00-08:00')), 'day', now)).toBe(
       'Thu, Dec 4, 2025',
     )
     expect(range(formatSpan(weekWindow(now), 'week', now))).toBe('Dec 6 – 12')
-    expect(range(formatSpan(weekWindow(at('2025-12-30T09:00:00-08:00')), 'week', now))).toBe(
+    expect(range(formatSpan(weekWindow(local('2025-12-30T09:00:00-08:00')), 'week', now))).toBe(
       'Dec 28, 2025 – Jan 3, 2026',
     )
   })
@@ -85,14 +82,12 @@ describe('formatSpan', () => {
 
 describe('formatSlice', () => {
   it('names a clipped week by the days it kept', () => {
-    const start = new Date('2026-12-01T00:00:00-08:00').getTime()
-    const end = new Date('2026-12-06T00:00:00-08:00').getTime()
+    const start = local('2026-12-01T00:00:00-08:00')
+    const end = local('2026-12-06T00:00:00-08:00')
     expect(formatSlice({ start, end }, 'week').replace(/\s/g, ' ')).toBe('Dec 1 – 5')
   })
 
   it('names a month without its year', () => {
-    expect(formatSlice(monthWindow(new Date('2026-03-15T12:00:00-07:00').getTime()), 'month')).toBe(
-      'March',
-    )
+    expect(formatSlice(monthWindow(local('2026-03-15T12:00:00-07:00')), 'month')).toBe('March')
   })
 })

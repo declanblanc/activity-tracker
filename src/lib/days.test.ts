@@ -3,33 +3,21 @@ import {
   NOT_DELETED,
   OPEN_ENTRY_END,
   completionId,
-  type Activity,
   type Completion,
   type Entry,
 } from '../data/types.ts'
-import { bucketTotals } from './accounting/totals.ts'
-import { dayAmounts, periodAmounts } from './days.ts'
-import { dateKey, dayWindowsIn, dayWindow, monthWindow, trailingWindows, weekWindow } from './time.ts'
-
-// Pinned to America/Los_Angeles by vite.config.ts.
-
-const HOUR = 60 * 60 * 1000
-const local = (iso: string) => new Date(iso).getTime()
-
-function activity(fields: Partial<Activity>): Activity {
-  return {
-    id: 'a',
-    name: 'Reading',
-    color: '#38bdf8',
-    measure: 'duration',
-    archived: false,
-    sortOrder: 0,
-    createdAt: 0,
-    updatedAt: 0,
-    deletedAt: NOT_DELETED,
-    ...fields,
-  }
-}
+import { perActivityTotals } from './accounting/totals.ts'
+import { dayAmounts, isChecked, periodAmounts } from './days.ts'
+import { activity, local } from './testing.ts'
+import {
+  dateKey,
+  dayWindowsIn,
+  dayWindow,
+  HOUR,
+  monthWindow,
+  trailingWindows,
+  weekWindow,
+} from './time.ts'
 
 function entry(startedAt: number, endedAt: number, activityId = 'a'): Entry {
   return {
@@ -53,36 +41,26 @@ describe('dayAmounts for a count activity', () => {
   const days = trailingWindows(local('2026-08-03T09:00:00-07:00'), 'day', 7)
 
   it('gives a logged day an amount of 1', () => {
-    const amounts = dayAmounts(counted, [], [completion('2026-08-03')], days, Date.now())
+    const { amounts } = dayAmounts(counted, [], [completion('2026-08-03')], days, now)
     expect(amounts.get('2026-08-03')).toBe(1)
   })
 
-  it('gives a cleared day nothing, so it reads as a miss', () => {
-    const amounts = dayAmounts(counted, [], [completion('2026-08-03', false)], days, Date.now())
-    expect(amounts.get('2026-08-03')).toBeUndefined()
-  })
-
   it('ignores another activity’s check-offs', () => {
-    const amounts = dayAmounts(
-      counted,
-      [],
-      [completion('2026-08-03', true, 'other')],
-      days,
-      Date.now(),
-    )
+    const other = [completion('2026-08-03', true, 'other')]
+    const { amounts } = dayAmounts(counted, [], other, days, now)
     expect(amounts.size).toBe(0)
   })
 
   it('checks a day off because the timer ran on it', () => {
     const at = local('2026-08-03T10:00:00-07:00')
-    const amounts = dayAmounts(counted, [entry(at, at + HOUR)], [], days, now)
+    const { amounts } = dayAmounts(counted, [entry(at, at + HOUR)], [], days, now)
     expect(amounts.get('2026-08-03')).toBe(1)
   })
 
   it('counts a tracked day once, however many stretches it holds', () => {
     const morning = local('2026-08-03T09:00:00-07:00')
     const evening = local('2026-08-03T20:00:00-07:00')
-    const amounts = dayAmounts(
+    const { amounts } = dayAmounts(
       counted,
       [entry(morning, morning + HOUR), entry(evening, evening + HOUR)],
       [],
@@ -95,29 +73,29 @@ describe('dayAmounts for a count activity', () => {
   it('keeps a tracked day checked off, whatever the stored row says', () => {
     const at = local('2026-08-03T10:00:00-07:00')
     const cleared = [completion('2026-08-03', false)]
-    const amounts = dayAmounts(counted, [entry(at, at + HOUR)], cleared, days, now)
+    const { amounts } = dayAmounts(counted, [entry(at, at + HOUR)], cleared, days, now)
     expect(amounts.get('2026-08-03')).toBe(1)
   })
 
-  it('leaves a cleared day cleared when no time was tracked on it', () => {
-    const amounts = dayAmounts(counted, [], [completion('2026-08-03', false)], days, now)
+  it('leaves a cleared day cleared when no time was tracked on it, so it reads as a miss', () => {
+    const { amounts } = dayAmounts(counted, [], [completion('2026-08-03', false)], days, now)
     expect(amounts.get('2026-08-03')).toBeUndefined()
   })
 
   it('ignores another activity’s tracked time', () => {
     const at = local('2026-08-03T10:00:00-07:00')
-    const amounts = dayAmounts(counted, [entry(at, at + HOUR, 'other')], [], days, now)
+    const { amounts } = dayAmounts(counted, [entry(at, at + HOUR, 'other')], [], days, now)
     expect(amounts.size).toBe(0)
   })
 
   it('credits tracked time only inside the days it was handed', () => {
     const old = local('2019-01-01T10:00:00-08:00')
-    const amounts = dayAmounts(counted, [entry(old, old + HOUR)], [], days, now)
+    const { amounts } = dayAmounts(counted, [entry(old, old + HOUR)], [], days, now)
     expect(amounts.get('2019-01-01')).toBeUndefined()
   })
 
   it('is not bounded by the days handed in, so a streak can run all-time', () => {
-    const amounts = dayAmounts(counted, [], [completion('2019-01-01')], days, Date.now())
+    const { amounts } = dayAmounts(counted, [], [completion('2019-01-01')], days, now)
     expect(amounts.get('2019-01-01')).toBe(1)
   })
 })
@@ -132,14 +110,14 @@ describe('dayAmounts for a duration activity', () => {
       entry(local('2026-08-03T09:00:00-07:00'), local('2026-08-03T11:00:00-07:00')),
       entry(local('2026-08-03T14:00:00-07:00'), local('2026-08-03T14:30:00-07:00')),
     ]
-    expect(dayAmounts(timed, entries, [], days, now).get('2026-08-03')).toBe(2.5 * HOUR)
+    expect(dayAmounts(timed, entries, [], days, now).amounts.get('2026-08-03')).toBe(2.5 * HOUR)
   })
 
   it('splits an entry that spans midnight across two keys that sum to its length', () => {
     const entries = [
       entry(local('2026-08-02T23:00:00-07:00'), local('2026-08-03T07:00:00-07:00')),
     ]
-    const amounts = dayAmounts(timed, entries, [], days, now)
+    const { amounts } = dayAmounts(timed, entries, [], days, now)
     expect(amounts.get('2026-08-02')).toBe(1 * HOUR)
     expect(amounts.get('2026-08-03')).toBe(7 * HOUR)
     expect(amounts.get('2026-08-02')! + amounts.get('2026-08-03')!).toBe(8 * HOUR)
@@ -147,25 +125,43 @@ describe('dayAmounts for a duration activity', () => {
 
   it('counts an open entry only up to now', () => {
     const entries = [entry(local('2026-08-03T16:00:00-07:00'), OPEN_ENTRY_END)]
-    expect(dayAmounts(timed, entries, [], days, now).get('2026-08-03')).toBe(2 * HOUR)
+    expect(dayAmounts(timed, entries, [], days, now).amounts.get('2026-08-03')).toBe(2 * HOUR)
   })
 
   it('ignores another activity’s entries', () => {
     const entries = [
       entry(local('2026-08-03T09:00:00-07:00'), local('2026-08-03T11:00:00-07:00'), 'other'),
     ]
-    expect(dayAmounts(timed, entries, [], days, now).get('2026-08-03') ?? 0).toBe(0)
+    expect(dayAmounts(timed, entries, [], days, now).amounts.get('2026-08-03') ?? 0).toBe(0)
   })
 
   it('ignores check-offs, which a timed activity should never have', () => {
-    expect(dayAmounts(timed, [], [completion('2026-08-03')], days, now).get('2026-08-03')).toBe(0)
+    const { amounts } = dayAmounts(timed, [], [completion('2026-08-03')], days, now)
+    expect(amounts.get('2026-08-03')).toBe(0)
+  })
+
+  it('reports check-offs and tracked time beside the scored amounts', () => {
+    const entries = [entry(local('2026-08-03T09:00:00-07:00'), local('2026-08-03T10:00:00-07:00'))]
+    const { amounts, checkOffs, tracked } = dayAmounts(
+      timed,
+      entries,
+      [completion('2026-08-01')],
+      days,
+      now,
+    )
+    expect(tracked).toBe(amounts)
+    expect(tracked.get('2026-08-03')).toBe(HOUR)
+    expect([...checkOffs]).toEqual([
+      ['2026-08-01', 1],
+      ['2026-08-03', 1],
+    ])
   })
 
   it('names each day by its local parts, not by UTC', () => {
     // 18:00 in Los Angeles is already tomorrow in UTC.
     const entries = [entry(local('2026-08-03T18:30:00-07:00'), local('2026-08-03T19:00:00-07:00'))]
     const later = local('2026-08-03T20:00:00-07:00')
-    const amounts = dayAmounts(timed, entries, [], trailingWindows(later, 'day', 3), later)
+    const { amounts } = dayAmounts(timed, entries, [], trailingWindows(later, 'day', 3), later)
     expect(amounts.get('2026-08-03')).toBe(0.5 * HOUR)
     expect(amounts.get('2026-08-04')).toBeUndefined()
   })
@@ -179,7 +175,7 @@ describe('dayAmounts across DST', () => {
     const days = dayWindowsIn({ start: local('2026-03-07T00:00:00-08:00'), end: now })
     // 01:00–03:00 local on Mar 8 is one real hour: 02:00 never happens.
     const entries = [entry(local('2026-03-08T01:00:00-08:00'), local('2026-03-08T03:00:00-07:00'))]
-    const amounts = dayAmounts(timed, entries, [], days, now)
+    const { amounts } = dayAmounts(timed, entries, [], days, now)
 
     expect(amounts.get('2026-03-08')).toBe(1 * HOUR)
     expect(amounts.get('2026-03-07') ?? 0).toBe(0)
@@ -191,7 +187,7 @@ describe('dayAmounts across DST', () => {
     // 01:00 to 02:00 local on Nov 1 is *two* real hours, because 01:00 happens twice. Real
     // elapsed time is what gets measured, not the difference the wall clock appears to show.
     const entries = [entry(local('2026-11-01T01:00:00-07:00'), local('2026-11-01T02:00:00-08:00'))]
-    const amounts = dayAmounts(timed, entries, [], days, now)
+    const { amounts } = dayAmounts(timed, entries, [], days, now)
 
     expect(amounts.get('2026-11-01')).toBe(2 * HOUR)
     expect(amounts.get('2026-10-31') ?? 0).toBe(0)
@@ -200,7 +196,7 @@ describe('dayAmounts across DST', () => {
   it('emits one key per real local day over a transition, with none repeated', () => {
     const now = local('2026-11-03T12:00:00-08:00')
     const days = dayWindowsIn({ start: local('2026-10-30T00:00:00-07:00'), end: now })
-    const amounts = dayAmounts(activity({ measure: 'count' }), [], [], days, now)
+    const { amounts } = dayAmounts(activity({ measure: 'count' }), [], [], days, now)
     expect(amounts.size).toBe(0)
     expect(days.map((day) => dateKey(day.start))).toEqual([
       '2026-10-30',
@@ -247,9 +243,11 @@ describe('periodAmounts', () => {
     expect(periodAmounts(amounts, [monthWindow(now)])[0].total).toBe(2)
   })
 
-  it('sums exactly seven days across a spring-forward week', () => {
-    const dstNow = local('2026-03-10T12:00:00-07:00')
-    const week = weekWindow(dstNow)
+  it.each([
+    ['spring-forward', '2026-03-10T12:00:00-07:00'],
+    ['fall-back', '2026-11-03T12:00:00-08:00'],
+  ])('sums exactly seven days across a %s week', (_, iso) => {
+    const week = weekWindow(local(iso))
     const amounts = new Map(
       dayWindowsIn(week).map((day) => [dateKey(day.start), 1] as [string, number]),
     )
@@ -257,17 +255,7 @@ describe('periodAmounts', () => {
     expect(periodAmounts(amounts, [week])[0].total).toBe(7)
   })
 
-  it('sums exactly seven days across a fall-back week', () => {
-    const dstNow = local('2026-11-03T12:00:00-08:00')
-    const week = weekWindow(dstNow)
-    const amounts = new Map(
-      dayWindowsIn(week).map((day) => [dateKey(day.start), 1] as [string, number]),
-    )
-    expect(amounts.size).toBe(7)
-    expect(periodAmounts(amounts, [week])[0].total).toBe(7)
-  })
-
-  it('agrees with bucketTotals over the same week — the equivalence this rests on', () => {
+  it('agrees with perActivityTotals over the same week, the equivalence this rests on', () => {
     const timed = activity({})
     const entries = [
       entry(local('2026-08-02T23:00:00-07:00'), local('2026-08-03T07:00:00-07:00')),
@@ -275,15 +263,15 @@ describe('periodAmounts', () => {
       entry(local('2026-08-03T16:00:00-07:00'), OPEN_ENTRY_END),
     ]
     const week = weekWindow(now)
-    const amounts = dayAmounts(timed, entries, [], dayWindowsIn(week), now)
+    const { amounts } = dayAmounts(timed, entries, [], dayWindowsIn(week), now)
 
     const summedFromDays = periodAmounts(amounts, [week])[0].total
-    const straightFromAccounting = bucketTotals(entries, [week], now)[0].perActivity.get('a')
+    const straightFromAccounting = perActivityTotals(entries, week, now).get('a')
 
     expect(summedFromDays).toBe(straightFromAccounting)
   })
 
-  it('agrees with bucketTotals across a DST week', () => {
+  it('agrees with perActivityTotals across a DST week', () => {
     const timed = activity({})
     const dstNow = local('2026-03-10T12:00:00-07:00')
     const entries = [
@@ -291,10 +279,10 @@ describe('periodAmounts', () => {
       entry(local('2026-03-09T22:00:00-07:00'), local('2026-03-10T02:00:00-07:00')),
     ]
     const week = weekWindow(dstNow)
-    const amounts = dayAmounts(timed, entries, [], dayWindowsIn(week), dstNow)
+    const { amounts } = dayAmounts(timed, entries, [], dayWindowsIn(week), dstNow)
 
     expect(periodAmounts(amounts, [week])[0].total).toBe(
-      bucketTotals(entries, [week], dstNow)[0].perActivity.get('a'),
+      perActivityTotals(entries, week, dstNow).get('a'),
     )
   })
 
@@ -302,5 +290,17 @@ describe('periodAmounts', () => {
     const amounts = new Map([['2026-08-03', 1]])
     const yesterday = dayWindow(local('2026-08-02T12:00:00-07:00'))
     expect(periodAmounts(amounts, [yesterday])[0].total).toBe(0)
+  })
+})
+
+describe('isChecked', () => {
+  it('reads a positive amount as checked, and zero or absence as not', () => {
+    const amounts = new Map([
+      ['2026-08-03', 1],
+      ['2026-08-04', 0],
+    ])
+    expect(isChecked(amounts, '2026-08-03')).toBe(true)
+    expect(isChecked(amounts, '2026-08-04')).toBe(false)
+    expect(isChecked(amounts, '2026-08-05')).toBe(false)
   })
 })

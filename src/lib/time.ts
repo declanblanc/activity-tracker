@@ -12,6 +12,9 @@ import {
 } from 'date-fns'
 import type { DateKey, Period } from '../data/types.ts'
 
+export const MINUTE = 60 * 1000
+export const HOUR = 60 * MINUTE
+
 /** Half-open `[start, end)` in epoch ms. */
 export type TimeWindow = {
   start: number
@@ -131,8 +134,8 @@ export function shiftKey(key: DateKey, days: number): DateKey {
   return dateKey(addDays(parseKey(key), days))
 }
 
-export function weekdayOf(key: DateKey): number {
-  return parseKey(key).getDay()
+export function weekStartKey(key: DateKey): DateKey {
+  return dateKey(weekWindow(parseKey(key).getTime()).start)
 }
 
 export function formatKey(key: DateKey): string {
@@ -146,6 +149,11 @@ export function formatKey(key: DateKey): string {
 
 export function toDateTimeInput(at: number): string {
   return format(at, "yyyy-MM-dd'T'HH:mm")
+}
+
+/** `toDateTimeInput` with a space for the `T`, for reading rather than for an input. */
+export function formatTimestamp(at: number): string {
+  return format(at, 'yyyy-MM-dd HH:mm')
 }
 
 /** An incomplete input yields `NaN`, so range checks against it are false. */
