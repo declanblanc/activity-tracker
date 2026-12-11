@@ -23,7 +23,7 @@ export class ActivityTrackerDB extends Dexie {
 
   constructor(name = 'activity-tracker') {
     super(name)
-    // `archived` and `measure` are not indexed: booleans are not valid IndexedDB keys.
+    // `archived` is not indexed: booleans are not valid IndexedDB keys.
     this.version(1).stores({
       activities: 'id, sortOrder, updatedAt, deletedAt',
       entries: 'id, activityId, startedAt, endedAt, [activityId+endedAt], updatedAt, deletedAt',

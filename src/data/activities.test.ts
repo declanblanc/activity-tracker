@@ -9,10 +9,11 @@ import {
   softDeleteActivity,
 } from './activities.ts'
 import { db } from './db.ts'
-import { NOT_DELETED, OPEN_ENTRY_END, newId, type Entry } from './types.ts'
+import { clearDatabase } from './testing.ts'
+import { NOT_DELETED, OPEN_ENTRY_END, newId, type ActivityInput, type Entry } from './types.ts'
 
-const create = (name: string) =>
-  saveActivity({ name, color: '#38bdf8', measure: 'duration' })
+const create = (fields: Partial<ActivityInput> = {}) =>
+  saveActivity({ name: 'Work', color: '#38bdf8', measure: 'duration', ...fields })
 
 function openEntry(activityId: string): Entry {
   return {
@@ -26,86 +27,47 @@ function openEntry(activityId: string): Entry {
   }
 }
 
-beforeEach(async () => {
-  await db.activities.clear()
-  await db.entries.clear()
-})
+beforeEach(clearDatabase)
 
 describe('saveActivity', () => {
   it('rejects a blank name', async () => {
-    await expect(saveActivity({ name: '   ', color: '#38bdf8', measure: 'duration' })).rejects.toThrow(/name/)
+    await expect(create({ name: '   ' })).rejects.toThrow(/name/)
   })
 
   it('rejects a non-positive target', async () => {
-    await expect(
-      saveActivity({ name: 'Reading', color: '#38bdf8', measure: 'duration', targetAmount: 0, targetPeriod: 'week' }),
-    ).rejects.toThrow(/greater than zero/)
+    await expect(create({ targetAmount: 0, targetPeriod: 'week' })).rejects.toThrow(/greater than zero/)
   })
 
   it('rejects a target that is not a number at all', async () => {
-    await expect(
-      saveActivity({
-        name: 'Reading',
-        color: '#38bdf8',
-        measure: 'duration',
-        targetAmount: Number.NaN,
-        targetPeriod: 'week',
-      }),
-    ).rejects.toThrow(/greater than zero/)
+    await expect(create({ targetAmount: Number.NaN, targetPeriod: 'week' })).rejects.toThrow(
+      /greater than zero/,
+    )
   })
 
   it('rejects a count target of more days than the period holds', async () => {
-    await expect(
-      saveActivity({
-        name: 'Stretching',
-        color: '#38bdf8',
-        measure: 'count',
-        targetAmount: 9,
-        targetPeriod: 'week',
-      }),
-    ).rejects.toThrow(/never be met/)
+    await expect(create({ measure: 'count', targetAmount: 9, targetPeriod: 'week' })).rejects.toThrow(
+      /never be met/,
+    )
   })
 
   it('rejects a fractional count target', async () => {
-    await expect(
-      saveActivity({
-        name: 'Stretching',
-        color: '#38bdf8',
-        measure: 'count',
-        targetAmount: 2.5,
-        targetPeriod: 'week',
-      }),
-    ).rejects.toThrow(/whole number/)
+    await expect(create({ measure: 'count', targetAmount: 2.5, targetPeriod: 'week' })).rejects.toThrow(
+      /whole number/,
+    )
   })
 
   it('accepts a fractional duration target, which is a measurement not a day count', async () => {
-    const saved = await saveActivity({
-      name: 'Reading',
-      color: '#38bdf8',
-      measure: 'duration',
-      targetAmount: 90 * 60 * 1000,
-      targetPeriod: 'day',
-    })
+    const saved = await create({ targetAmount: 90 * 60 * 1000, targetPeriod: 'day' })
     expect(saved.targetAmount).toBe(90 * 60 * 1000)
   })
 
   it('accepts a duration target far above any count ceiling', async () => {
-    const saved = await saveActivity({
-      name: 'Work',
-      color: '#38bdf8',
-      measure: 'duration',
-      targetAmount: 40 * 60 * 60 * 1000,
-      targetPeriod: 'week',
-    })
+    const saved = await create({ targetAmount: 40 * 60 * 60 * 1000, targetPeriod: 'week' })
     expect(saved.targetAmount).toBe(40 * 60 * 60 * 1000)
   })
 
   it('lets the goal measure of an existing activity change', async () => {
-    const activity = await saveActivity({
-      name: 'Stretching',
-      color: '#38bdf8',
-      measure: 'count',
-    })
+    const activity = await create({ measure: 'count' })
 
     const updated = await saveActivity({ ...activity, measure: 'duration' })
 
@@ -113,9 +75,7 @@ describe('saveActivity', () => {
   })
 
   it('allows a goal on the axis the card does not draw', async () => {
-    const saved = await saveActivity({
-      name: 'Reading',
-      color: '#38bdf8',
+    const saved = await create({
       measure: 'count',
       display: 'timer',
       targetAmount: 1,
@@ -127,12 +87,7 @@ describe('saveActivity', () => {
   })
 
   it('keeps the display mode when an update says nothing about it', async () => {
-    const gym = await saveActivity({
-      name: 'Gym',
-      color: '#38bdf8',
-      measure: 'count',
-      display: 'timer',
-    })
+    const gym = await create({ name: 'Gym', measure: 'count', display: 'timer' })
 
     const renamed = await saveActivity({ ...gym, display: undefined, name: 'Gym & sauna' })
 
@@ -140,18 +95,14 @@ describe('saveActivity', () => {
   })
 
   it('takes the measure’s card when a new activity names no display mode', async () => {
-    const timed = await saveActivity({ name: 'Focus', color: '#38bdf8', measure: 'duration' })
-    const counted = await saveActivity({ name: 'Floss', color: '#38bdf8', measure: 'count' })
+    const timed = await create({ measure: 'duration' })
+    const counted = await create({ measure: 'count' })
 
     expect([timed.display, counted.display]).toEqual(['timer', 'habit'])
   })
 
   it('validates a target against the submitted measure, which can now change', async () => {
-    const activity = await saveActivity({
-      name: 'Stretching',
-      color: '#38bdf8',
-      measure: 'count',
-    })
+    const activity = await create({ measure: 'count' })
 
     await expect(
       saveActivity({ ...activity, targetAmount: 9, targetPeriod: 'week' }),
@@ -167,17 +118,17 @@ describe('saveActivity', () => {
   })
 
   it('appends new activities in creation order', async () => {
-    await create('Sleeping')
-    await create('Deep Work')
+    await create({ name: 'Sleeping' })
+    await create({ name: 'Deep Work' })
 
     expect((await getActivities()).map((a) => a.name)).toEqual(['Sleeping', 'Deep Work'])
   })
 
   it('updates in place and refreshes updatedAt, keeping the id and position', async () => {
-    const first = await create('Sleeping')
-    await create('Deep Work')
+    const first = await create({ name: 'Sleeping' })
+    await create({ name: 'Deep Work' })
 
-    const renamed = await saveActivity({ id: first.id, name: 'Sleep', color: '#f472b6', measure: 'duration' })
+    const renamed = await create({ id: first.id, name: 'Sleep', color: '#f472b6' })
 
     expect(renamed.id).toBe(first.id)
     expect(renamed.sortOrder).toBe(first.sortOrder)
@@ -187,7 +138,7 @@ describe('saveActivity', () => {
   })
 
   it('hides an archived activity but keeps it available on request', async () => {
-    const activity = await create('Sleeping')
+    const activity = await create({ name: 'Sleeping' })
     await saveActivity({ ...activity, archived: true })
 
     expect(await getActivities()).toEqual([])
@@ -195,7 +146,7 @@ describe('saveActivity', () => {
   })
 
   it('closes an open entry when the activity is archived', async () => {
-    const activity = await create('Sleeping')
+    const activity = await create({ name: 'Sleeping' })
     const running = openEntry(activity.id)
     await db.entries.add(running)
 
@@ -207,8 +158,8 @@ describe('saveActivity', () => {
   })
 
   it('leaves an unrelated activity still running', async () => {
-    const archived = await create('Sleeping')
-    const other = await create('Deep Work')
+    const archived = await create({ name: 'Sleeping' })
+    const other = await create({ name: 'Deep Work' })
     const stillRunning = openEntry(other.id)
     await db.entries.bulkAdd([openEntry(archived.id), stillRunning])
 
@@ -220,7 +171,7 @@ describe('saveActivity', () => {
 
 describe('softDeleteActivity', () => {
   it('tombstones the activity, closes its open entry, and keeps its history', async () => {
-    const activity = await create('Sleeping')
+    const activity = await create({ name: 'Sleeping' })
     const running = openEntry(activity.id)
     await db.entries.add(running)
 
@@ -234,9 +185,9 @@ describe('softDeleteActivity', () => {
 
 describe('getDeletedActivities and restoreActivity', () => {
   it('lists only deleted activities, most-recently-deleted first', async () => {
-    const live = await create('Sleeping')
-    const first = await create('Deep Work')
-    const second = await create('Exercise')
+    const live = await create({ name: 'Sleeping' })
+    const first = await create({ name: 'Deep Work' })
+    const second = await create({ name: 'Exercise' })
     await softDeleteActivity(first.id)
     await softDeleteActivity(second.id)
 
@@ -248,7 +199,7 @@ describe('getDeletedActivities and restoreActivity', () => {
   })
 
   it('lifts the tombstone and bumps updatedAt so the restore wins the next sync', async () => {
-    const activity = await create('Sleeping')
+    const activity = await create({ name: 'Sleeping' })
     await softDeleteActivity(activity.id)
     const deletedAt = (await db.activities.get(activity.id))?.updatedAt ?? 0
 
@@ -264,9 +215,9 @@ describe('getDeletedActivities and restoreActivity', () => {
 
 describe('reorderActivities', () => {
   it('saves the new order', async () => {
-    const first = await create('Sleeping')
-    const second = await create('Deep Work')
-    const third = await create('Exercise')
+    const first = await create({ name: 'Sleeping' })
+    const second = await create({ name: 'Deep Work' })
+    const third = await create({ name: 'Exercise' })
 
     await reorderActivities([third.id, first.id, second.id])
 

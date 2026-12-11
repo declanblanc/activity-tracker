@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import Button from '../components/ui/Button.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import { getDeletedActivities, restoreActivity } from '../data/activities.ts'
-import { toDateTimeInput } from '../lib/time.ts'
+import { formatTimestamp } from '../lib/time.ts'
 
 export default function DeletedActivities() {
   const deleted = useLiveQuery(() => getDeletedActivities(), [])
@@ -36,7 +36,7 @@ export default function DeletedActivities() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-ink">{activity.name}</p>
                 <p className="text-2xs text-ink-muted">
-                  Deleted {toDateTimeInput(activity.deletedAt).replace('T', ' ')}
+                  Deleted {formatTimestamp(activity.deletedAt)}
                 </p>
               </div>
               <Button onClick={() => void restoreActivity(activity.id)}>

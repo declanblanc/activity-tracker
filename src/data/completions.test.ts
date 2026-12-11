@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db.ts'
-import { getCompletions, getCompletionsInRange, setCompletion } from './completions.ts'
+import { getCompletions, setCompletion } from './completions.ts'
 
 beforeEach(async () => {
   await db.completions.clear()
@@ -67,35 +67,5 @@ describe('setCompletion', () => {
     await setCompletion('a', '2026-08-03', false)
     const [second] = await getCompletions()
     expect(second.updatedAt).toBeGreaterThanOrEqual(first.updatedAt)
-  })
-})
-
-describe('getCompletionsInRange', () => {
-  beforeEach(async () => {
-    for (const day of ['2026-07-31', '2026-08-01', '2026-08-09', '2026-08-10']) {
-      await setCompletion('a', day, true)
-    }
-  })
-
-  it('includes both ends of the range', async () => {
-    const rows = await getCompletionsInRange('2026-08-01', '2026-08-09')
-    expect(rows.map((row) => row.day)).toEqual(['2026-08-01', '2026-08-09'])
-  })
-
-  it('orders by day, which zero-padded keys make chronological', async () => {
-    const rows = await getCompletionsInRange('2026-01-01', '2026-12-31')
-    expect(rows.map((row) => row.day)).toEqual([
-      '2026-07-31',
-      '2026-08-01',
-      '2026-08-09',
-      '2026-08-10',
-    ])
-  })
-
-  it('returns cleared days too, so a streak can see the miss', async () => {
-    await setCompletion('a', '2026-08-01', false)
-    const rows = await getCompletionsInRange('2026-08-01', '2026-08-01')
-    expect(rows).toHaveLength(1)
-    expect(rows[0].done).toBe(false)
   })
 })

@@ -1,10 +1,12 @@
-import { parseKey, toDateTimeInput } from '../lib/time.ts'
+import { formatTimestamp, parseKey } from '../lib/time.ts'
 import { db } from './db.ts'
+import { getOpenEntries } from './entries.ts'
 import {
   NOT_DELETED,
   OPEN_ENTRY_END,
   completionId,
   isLive,
+  isOpen,
   type Activity,
   type Completion,
   type DisplayMode,
@@ -33,7 +35,7 @@ export type TransferFile = {
   completions: ExportedCompletion[]
 }
 
-const nullIfAbsent = (deletedAt: number) => (deletedAt === NOT_DELETED ? null : deletedAt)
+const nullIfLive = (record: { deletedAt: number }) => (isLive(record) ? null : record.deletedAt)
 
 export async function exportJson(): Promise<string> {
   const [activities, entries, completions] = await Promise.all([
@@ -47,13 +49,13 @@ export async function exportJson(): Promise<string> {
     exportedAt: Date.now(),
     activities: activities.map((activity) => ({
       ...activity,
-      deletedAt: nullIfAbsent(activity.deletedAt),
+      deletedAt: nullIfLive(activity),
     })),
     entries: entries.map((entry) => ({
       ...entry,
-      endedAt: entry.endedAt === OPEN_ENTRY_END ? null : entry.endedAt,
+      endedAt: isOpen(entry) ? null : entry.endedAt,
       note: entry.note ?? null,
-      deletedAt: nullIfAbsent(entry.deletedAt),
+      deletedAt: nullIfLive(entry),
     })),
     // Verbatim: dropping `done: false` rows would let a re-import resurrect cleared days.
     completions,
@@ -84,15 +86,15 @@ export async function exportCsv(): Promise<string> {
   const nameOf = (activityId: string) => nameById.get(activityId) ?? '(deleted activity)'
 
   const entryRows = entries.filter(isLive).map((entry) => {
-    const running = entry.endedAt === OPEN_ENTRY_END
+    const running = isOpen(entry)
     return {
       at: entry.startedAt,
       cells: [
         nameOf(entry.activityId),
         'duration' satisfies Measure,
-        localTimestamp(entry.startedAt).slice(0, 10),
-        localTimestamp(entry.startedAt),
-        running ? '' : localTimestamp(entry.endedAt),
+        formatTimestamp(entry.startedAt).slice(0, 10),
+        formatTimestamp(entry.startedAt),
+        running ? '' : formatTimestamp(entry.endedAt),
         running ? '' : String(Math.round((entry.endedAt - entry.startedAt) / 60_000)),
         entry.note ?? '',
       ],
@@ -113,8 +115,6 @@ export async function exportCsv(): Promise<string> {
   return [CSV_COLUMNS.join(','), ...rows].join('\n')
 }
 
-const localTimestamp = (at: number) => toDateTimeInput(at).replace('T', ' ')
-
 export function escapeCsv(field: string): string {
   if (!/[",\n\r]/.test(field)) return field
   return `"${field.replaceAll('"', '""')}"`
@@ -132,7 +132,6 @@ export function winner<T extends { id: string; updatedAt: number }>(local: T, re
 export type ImportResult = { activities: number; entries: number; completions: number }
 
 // Validates the whole file before one transaction, so a bad file leaves the database untouched.
-// The invariant check reads the entries table whole (a few MB); if slow, count via the `endedAt` index.
 export async function importJson(text: string): Promise<ImportResult> {
   const file = parseTransferFile(text)
 
@@ -140,21 +139,7 @@ export async function importJson(text: string): Promise<ImportResult> {
     const activities = await resolve(file.activities.map(toStoredActivity), db.activities)
     const entries = await resolve(file.entries.map(toStoredEntry), db.entries)
     const completions = await resolve(file.completions.map(toStoredCompletion), db.completions)
-
-    const corrected = await resolveDuplicateOpenEntries(entries)
-
-    // `corrected` overrides `entries`: a record can appear in both.
-    const toWrite = new Map(entries.map((entry) => [entry.id, entry]))
-    for (const entry of corrected) toWrite.set(entry.id, entry)
-
-    await db.activities.bulkPut(activities)
-    await db.entries.bulkPut([...toWrite.values()])
-    await db.completions.bulkPut(completions)
-    return {
-      activities: activities.length,
-      entries: entries.length,
-      completions: completions.length,
-    }
+    return writeMerged(activities, entries, completions)
   })
 }
 
@@ -173,20 +158,30 @@ export async function restoreJson(text: string): Promise<ImportResult> {
     await db.activities.clear()
     await db.entries.clear()
     await db.completions.clear()
-
-    const corrected = await resolveDuplicateOpenEntries(entries)
-    const toWrite = new Map(entries.map((entry) => [entry.id, entry]))
-    for (const entry of corrected) toWrite.set(entry.id, entry)
-
-    await db.activities.bulkPut(activities)
-    await db.entries.bulkPut([...toWrite.values()])
-    await db.completions.bulkPut(completions)
-    return {
-      activities: activities.length,
-      entries: entries.length,
-      completions: completions.length,
-    }
+    return writeMerged(activities, entries, completions)
   })
+}
+
+// Runs inside the caller's transaction.
+async function writeMerged(
+  activities: Activity[],
+  entries: Entry[],
+  completions: Completion[],
+): Promise<ImportResult> {
+  const corrected = await resolveDuplicateOpenEntries(entries)
+
+  // `corrected` overrides `entries`: a record can appear in both.
+  const toWrite = new Map(entries.map((entry) => [entry.id, entry]))
+  for (const entry of corrected) toWrite.set(entry.id, entry)
+
+  await db.activities.bulkPut(activities)
+  await db.entries.bulkPut([...toWrite.values()])
+  await db.completions.bulkPut(completions)
+  return {
+    activities: activities.length,
+    entries: entries.length,
+    completions: completions.length,
+  }
 }
 
 async function resolve<T extends { id: string; updatedAt: number }>(
@@ -204,11 +199,11 @@ async function resolve<T extends { id: string; updatedAt: number }>(
 // the latest start stays open, earlier ones close where the next began. Restamping `updatedAt` makes the fix converge.
 // Returns corrections to write alongside the incoming records, since a loser may already be stored.
 async function resolveDuplicateOpenEntries(incoming: Entry[]): Promise<Entry[]> {
-  const stored = await db.entries.where('endedAt').equals(OPEN_ENTRY_END).toArray()
-  const openAfterImport = new Map(stored.filter(isLive).map((entry) => [entry.id, entry]))
+  const stored = await getOpenEntries()
+  const openAfterImport = new Map(stored.map((entry) => [entry.id, entry]))
 
   for (const entry of incoming) {
-    if (entry.endedAt === OPEN_ENTRY_END && isLive(entry)) openAfterImport.set(entry.id, entry)
+    if (isOpen(entry) && isLive(entry)) openAfterImport.set(entry.id, entry)
     else openAfterImport.delete(entry.id)
   }
 
@@ -301,12 +296,17 @@ const MEASURES: Measure[] = ['count', 'duration']
 const DISPLAY_MODES: DisplayMode[] = ['habit', 'timer']
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
-function validateActivity(value: unknown, index: number): void {
-  const reject = (why: string) => {
-    throw new Error(`Activity ${index + 1} ${why}.`)
+type Reject = (why: string) => never
+
+const rejecter =
+  (label: string, index: number): Reject =>
+  (why) => {
+    throw new Error(`${label} ${index + 1} ${why}.`)
   }
-  if (!isObject(value)) reject('is not a record')
-  const activity = value as Record<string, unknown>
+
+function validateActivity(activity: unknown, index: number): void {
+  const reject: Reject = rejecter('Activity', index)
+  if (!isObject(activity)) reject('is not a record')
 
   if (!isNonEmptyString(activity.id)) reject('has no id')
   if (!isNonEmptyString(activity.name)) reject('has no name')
@@ -333,12 +333,9 @@ function validateActivity(value: unknown, index: number): void {
   validateTimestamps(activity, reject)
 }
 
-function validateEntry(value: unknown, index: number): void {
-  const reject = (why: string) => {
-    throw new Error(`Entry ${index + 1} ${why}.`)
-  }
-  if (!isObject(value)) reject('is not a record')
-  const entry = value as Record<string, unknown>
+function validateEntry(entry: unknown, index: number): void {
+  const reject: Reject = rejecter('Entry', index)
+  if (!isObject(entry)) reject('is not a record')
 
   if (!isNonEmptyString(entry.id)) reject('has no id')
   if (!isNonEmptyString(entry.activityId)) reject('has no activity')
@@ -355,15 +352,12 @@ function validateEntry(value: unknown, index: number): void {
   validateTimestamps(entry, reject)
 }
 
-function validateCompletion(value: unknown, index: number): void {
-  const reject = (why: string) => {
-    throw new Error(`Check-off ${index + 1} ${why}.`)
-  }
-  if (!isObject(value)) reject('is not a record')
-  const completion = value as Record<string, unknown>
+function validateCompletion(completion: unknown, index: number): void {
+  const reject: Reject = rejecter('Check-off', index)
+  if (!isObject(completion)) reject('is not a record')
 
   if (!isNonEmptyString(completion.activityId)) reject('has no activity')
-  if (!isNonEmptyString(completion.day) || !DAY_PATTERN.test(completion.day as string)) {
+  if (!isNonEmptyString(completion.day) || !DAY_PATTERN.test(completion.day)) {
     reject('has no day')
   }
   // Never coerce: `done ?? true` or `!!done` would revive a cleared day.
@@ -371,7 +365,7 @@ function validateCompletion(value: unknown, index: number): void {
   if (!Number.isFinite(completion.updatedAt)) reject('has no updatedAt')
 }
 
-function validateTimestamps(record: Record<string, unknown>, reject: (why: string) => void): void {
+function validateTimestamps(record: Record<string, unknown>, reject: Reject): void {
   if (!Number.isFinite(record.createdAt)) reject('has no createdAt')
   if (!Number.isFinite(record.updatedAt)) reject('has no updatedAt')
   if (record.deletedAt !== null && !Number.isFinite(record.deletedAt)) {

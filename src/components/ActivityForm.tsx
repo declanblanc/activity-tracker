@@ -1,13 +1,10 @@
 import { useState, type ReactNode } from 'react'
-import type { DisplayMode } from '../data/types.ts'
+import { MAX_COUNT_TARGET, type DisplayMode } from '../data/types.ts'
 import { ICONS, PALETTE } from '../lib/palette.ts'
 import { GOAL_SHAPES, applyGoalShape, goalShapeOf, type Draft, type GoalShape } from './activityDraft.ts'
 import Button from './ui/Button.tsx'
 
 const FIELD = 'mt-1 w-full rounded-lg bg-raised px-3 py-2 text-ink focus-ring'
-
-/** Mirrors `MAX_COUNT_TARGET` in `data/activities.ts`, kept here so the form does not import Dexie. */
-const MAX_DAYS: Record<'week' | 'month', number> = { week: 7, month: 31 }
 
 export default function ActivityForm({
   initial,
@@ -108,7 +105,7 @@ export default function ActivityForm({
                   required
                   min={counted ? 1 : 0.25}
                   step={counted ? 1 : 0.25}
-                  max={counted ? MAX_DAYS[draft.targetPeriod as 'week' | 'month'] : undefined}
+                  max={counted ? MAX_COUNT_TARGET[draft.targetPeriod] : undefined}
                   inputMode={counted ? 'numeric' : 'decimal'}
                   aria-label={counted ? 'Days per period' : 'Hours per period'}
                   className={`${FIELD} mt-0 w-20`}

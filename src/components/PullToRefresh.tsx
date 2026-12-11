@@ -52,14 +52,12 @@ export default function PullToRefresh({
 
     const onEnd = () => {
       if (startY.current === null) return
-      const triggered = distanceRef.current >= THRESHOLD
-      startY.current = null
-      setDragging(false)
-      if (!triggered) {
-        distanceRef.current = 0
-        setDistance(0)
+      if (distanceRef.current < THRESHOLD) {
+        settle()
         return
       }
+      startY.current = null
+      setDragging(false)
       refreshingRef.current = true
       setRefreshing(true)
       setDistance(THRESHOLD)

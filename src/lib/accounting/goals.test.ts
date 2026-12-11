@@ -1,25 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { NOT_DELETED, type Activity } from '../../data/types.ts'
-import { trailingWindows } from '../time.ts'
+import { activity, local } from '../../testing.ts'
+import { HOUR, trailingWindows } from '../time.ts'
 import { streaks, targetAt, type ScoredPeriod } from './goals.ts'
-
-const HOUR = 60 * 60 * 1000
-const local = (iso: string) => new Date(iso).getTime()
-
-function activity(fields: Partial<Activity>): Activity {
-  return {
-    id: 'a',
-    name: 'Reading',
-    color: '#38bdf8',
-    measure: 'duration',
-    archived: false,
-    sortOrder: 0,
-    createdAt: 0,
-    updatedAt: 0,
-    deletedAt: NOT_DELETED,
-    ...fields,
-  }
-}
 
 describe('targetAt', () => {
   const weekly = activity({ targetAmount: 10 * HOUR, targetPeriod: 'week' })

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import type { DateKey } from '../data/types.ts'
-import { GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
+import { isChecked } from '../lib/days.ts'
+import { columnTotals, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
 import { formatKey } from '../lib/time.ts'
 
 type DayCredit = 'none' | 'partial' | 'full'
@@ -20,18 +21,11 @@ export function HeatGrid({ color, amounts, today, weeks, weeklyTarget, onDayActi
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
 
-  // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores. */
+  // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores.
   const metWeeks = useMemo(() => {
     if (weeklyTarget === undefined) return []
-    return Array.from({ length: weeks }, (_, column) => {
-      let total = 0
-      for (let row = 0; row < 7; row++) {
-        const day = cells[column * 7 + row]
-        if (day !== null) total += amounts.get(day) ?? 0
-      }
-      return total >= weeklyTarget
-    })
-  }, [amounts, cells, weeks, weeklyTarget])
+    return columnTotals(cells, amounts).map((total) => total >= weeklyTarget)
+  }, [amounts, cells, weeklyTarget])
 
   useEffect(() => {
     const element = scroller.current
@@ -59,38 +53,56 @@ export function HeatGrid({ color, amounts, today, weeks, weeklyTarget, onDayActi
   return (
     <div ref={scroller} className="overflow-x-auto overscroll-x-contain py-0.5">
       <div style={gridStyle}>
-        {cells.map((day, index) => {
-          if (day === null) {
-            return <div key={`empty-${index}`} aria-hidden="true" />
-          }
-
-          const done = (amounts.get(day) ?? 0) > 0
-          const weekMet = metWeeks[Math.floor(index / 7)] ?? false
-          // `partial`: the week hit its goal but this day was not logged, so a plain miss would misreport it.
-          const credit: DayCredit = done ? 'full' : weekMet ? 'partial' : 'none'
-          const shared = {
-            className: 'heat-square',
-            'data-credit': credit,
-            'data-today': day === today,
-            title: formatKey(day),
-          }
-          const label = squareLabel(day, done, weekMet)
-
-          if (!onDayActivate) return <div key={day} {...shared} aria-label={label} />
-
-          return (
-            <button
+        {cells.map((day, index) =>
+          day === null ? (
+            <div key={`empty-${index}`} aria-hidden="true" />
+          ) : (
+            <DaySquare
               key={day}
-              type="button"
-              {...shared}
-              aria-label={label}
-              aria-pressed={done}
-              onClick={() => onDayActivate(day)}
+              day={day}
+              today={today}
+              done={isChecked(amounts, day)}
+              weekMet={metWeeks[Math.floor(index / 7)] ?? false}
+              onActivate={onDayActivate}
             />
-          )
-        })}
+          ),
+        )}
       </div>
     </div>
+  )
+}
+
+/** A `<button>` when `onActivate` is given, else a plain `<div>`. */
+export function DaySquare({
+  day,
+  today,
+  done,
+  weekMet = false,
+  style,
+  onActivate,
+}: {
+  day: DateKey
+  today: DateKey
+  done: boolean
+  weekMet?: boolean
+  style?: CSSProperties
+  onActivate?: (day: DateKey) => void
+}) {
+  // `partial`: the week hit its goal but this day was not logged, so a plain miss would misreport it.
+  const credit: DayCredit = done ? 'full' : weekMet ? 'partial' : 'none'
+  const shared = {
+    className: 'heat-square',
+    style,
+    'data-credit': credit,
+    'data-today': day === today,
+    title: formatKey(day),
+    'aria-label': squareLabel(day, done, weekMet),
+  }
+
+  if (!onActivate) return <div {...shared} />
+
+  return (
+    <button type="button" {...shared} aria-pressed={done} onClick={() => onActivate(day)} />
   )
 }
 

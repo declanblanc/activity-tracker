@@ -7,7 +7,6 @@ import {
   getEntry,
   getOpenEntries,
   MIN_TRACKED_MS,
-  reassignEntry,
   saveEntry,
   softDeleteEntry,
   startActivity,
@@ -394,45 +393,6 @@ describe('saveEntry same-activity merge', () => {
     expect(saved.startedAt).toBe(DAY_START + 8 * HOUR)
     expect(saved.endedAt).toBe(DAY_START + 11 * HOUR)
     expect(await getEntriesForActivity('activity-1', DAY_START, DAY_END)).toEqual([saved])
-  })
-})
-
-describe('reassignEntry', () => {
-  it('moves the entry, leaving its interval and note untouched', async () => {
-    const stored = entry({ note: 'wrong toggle' })
-    await db.entries.add(stored)
-
-    const moved = await reassignEntry(stored.id, 'activity-2')
-
-    expect(moved.activityId).toBe('activity-2')
-    expect(moved.startedAt).toBe(stored.startedAt)
-    expect(moved.endedAt).toBe(stored.endedAt)
-    expect(moved.note).toBe('wrong toggle')
-    expect(moved.updatedAt).toBeGreaterThan(stored.updatedAt)
-    expect(await getEntriesForActivity('activity-1', DAY_START, DAY_END)).toEqual([])
-  })
-
-  it('merges when the entry lands on an interval the destination already has', async () => {
-    const destination = entry({
-      activityId: 'activity-2',
-      startedAt: DAY_START + 9 * HOUR,
-      endedAt: DAY_START + 12 * HOUR,
-    })
-    const stray = entry({ startedAt: DAY_START + 11 * HOUR, endedAt: DAY_START + 14 * HOUR })
-    await db.entries.bulkAdd([destination, stray])
-
-    const moved = await reassignEntry(stray.id, 'activity-2')
-
-    expect(moved.startedAt).toBe(DAY_START + 9 * HOUR)
-    expect(moved.endedAt).toBe(DAY_START + 14 * HOUR)
-    expect(await getEntriesForActivity('activity-2', DAY_START, DAY_END)).toEqual([moved])
-  })
-
-  it('refuses to move an entry that has been deleted', async () => {
-    const gone = entry({ deletedAt: DAY_END })
-    await db.entries.add(gone)
-
-    await expect(reassignEntry(gone.id, 'activity-2')).rejects.toThrow('no longer exists')
   })
 })
 

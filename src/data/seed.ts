@@ -23,6 +23,7 @@ export async function seedSampleData(now: number = Date.now()): Promise<SeedCoun
   await deleteAllData()
 
   const random = seededRandom(20260818)
+  const jitter = (span: number) => Math.floor(random() * span)
   const counts: SeedCounts = { activities: 0, entries: 0, completions: 0 }
 
   const midnight = (daysAgo: number) => {
@@ -80,9 +81,9 @@ export async function seedSampleData(now: number = Date.now()): Promise<SeedCoun
     const weekday = new Date(midnight(daysAgo)).getDay()
     if (weekday === 0 || weekday === 6) continue
     if (random() < 0.2) continue
-    await track(deepWork, daysAgo, 9 * 60 + Math.floor(random() * 45), 60 + Math.floor(random() * 75))
+    await track(deepWork, daysAgo, 9 * 60 + jitter(45), 60 + jitter(75))
     if (random() < 0.75) {
-      await track(deepWork, daysAgo, 13 * 60 + Math.floor(random() * 60), 45 + Math.floor(random() * 90))
+      await track(deepWork, daysAgo, 13 * 60 + jitter(60), 45 + jitter(90))
     }
   }
 
@@ -98,7 +99,7 @@ export async function seedSampleData(now: number = Date.now()): Promise<SeedCoun
   })
   for (let daysAgo = 0; daysAgo < HISTORY_DAYS; daysAgo++) {
     if (random() > 0.55) continue
-    await track(run, daysAgo, 7 * 60 + Math.floor(random() * 30), 25 + Math.floor(random() * 40))
+    await track(run, daysAgo, 7 * 60 + jitter(30), 25 + jitter(40))
     if (random() < 0.2) await check(run, daysAgo)
   }
 
@@ -114,7 +115,7 @@ export async function seedSampleData(now: number = Date.now()): Promise<SeedCoun
   })
   for (let daysAgo = 0; daysAgo < HISTORY_DAYS; daysAgo++) {
     if (random() > 0.6) continue
-    await track(reading, daysAgo, 21 * 60 + Math.floor(random() * 60), 20 + Math.floor(random() * 50))
+    await track(reading, daysAgo, 21 * 60 + jitter(60), 20 + jitter(50))
   }
 
   // Entries cross midnight, which catches window reads anchored on `startedAt`.
@@ -128,7 +129,7 @@ export async function seedSampleData(now: number = Date.now()): Promise<SeedCoun
     targetPeriod: 'week',
   })
   for (let daysAgo = 1; daysAgo < 120; daysAgo++) {
-    await track(sleep, daysAgo + 1, 23 * 60 + Math.floor(random() * 40), 6 * 60 + Math.floor(random() * 120))
+    await track(sleep, daysAgo + 1, 23 * 60 + jitter(40), 6 * 60 + jitter(120))
   }
 
   const walk = await add({
@@ -154,7 +155,7 @@ export async function seedSampleData(now: number = Date.now()): Promise<SeedCoun
     archived: true,
   })
   for (let daysAgo = 120; daysAgo < 300; daysAgo++) {
-    if (random() < 0.45) await track(guitar, daysAgo, 18 * 60, 20 + Math.floor(random() * 40))
+    if (random() < 0.45) await track(guitar, daysAgo, 18 * 60, 20 + jitter(40))
   }
 
   const spanish = await add({

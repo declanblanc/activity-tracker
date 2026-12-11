@@ -1,11 +1,12 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { getActivities, getDeletedActivities } from './activities.ts'
 import { getCompletions } from './completions.ts'
 import { db } from './db.ts'
 import { getEntriesInRange } from './entries.ts'
 import { seedSampleData } from './seed.ts'
-import { displayMode, isOpen, OPEN_ENTRY_END } from './types.ts'
+import { stubLocalStorage } from './testing.ts'
+import { displayMode, isOpen } from './types.ts'
 import { dateKey } from '../lib/time.ts'
 
 // Pinned to America/Los_Angeles by vite.config.ts.
@@ -13,12 +14,8 @@ const now = new Date('2026-08-18T20:00:00-07:00').getTime()
 const DAY = 24 * 60 * 60 * 1000
 
 beforeEach(async () => {
-  // deleteAllData writes a pref; node has no localStorage.
-  const store = new Map<string, string>()
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-  })
+  // deleteAllData writes a pref.
+  stubLocalStorage()
 
   await db.delete()
   await db.open()
@@ -41,7 +38,7 @@ describe('seedSampleData', () => {
   it('is deterministic, so two runs write the same history', async () => {
     const shape = async () => {
       const completions = await getCompletions()
-      const entries = await getEntriesInRange(0, OPEN_ENTRY_END)
+      const entries = await getEntriesInRange(0)
       return {
         days: completions.map((row) => `${row.day}:${row.done}`).sort(),
         stretches: entries.map((entry) => `${entry.startedAt}-${entry.endedAt}`).sort(),
@@ -66,7 +63,7 @@ describe('seedSampleData', () => {
   it('records nothing in the future and leaves no timer running', async () => {
     await seedSampleData(now)
 
-    const entries = await getEntriesInRange(0, OPEN_ENTRY_END)
+    const entries = await getEntriesInRange(0)
     expect(entries.length).toBeGreaterThan(0)
     expect(entries.some(isOpen)).toBe(false)
     expect(Math.max(...entries.map((entry) => entry.endedAt))).toBeLessThanOrEqual(now)
@@ -77,7 +74,7 @@ describe('seedSampleData', () => {
 
     const completions = await getCompletions()
     const ticked = new Set(completions.map((row) => `${row.activityId}:${row.day}`))
-    const entries = await getEntriesInRange(now - 30 * DAY, OPEN_ENTRY_END)
+    const entries = await getEntriesInRange(now - 30 * DAY)
 
     expect(
       entries.some((entry) => !ticked.has(`${entry.activityId}:${dateKey(entry.startedAt)}`)),
@@ -87,7 +84,7 @@ describe('seedSampleData', () => {
   it('holds a stretch that crosses midnight, which window reads have to survive', async () => {
     await seedSampleData(now)
 
-    const entries = await getEntriesInRange(0, OPEN_ENTRY_END)
+    const entries = await getEntriesInRange(0)
     expect(
       entries.some((entry) => dateKey(entry.startedAt) !== dateKey(entry.endedAt)),
     ).toBe(true)

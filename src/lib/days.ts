@@ -1,24 +1,37 @@
 import type { Activity, Completion, DateKey, Entry } from '../data/types.ts'
 import type { ScoredPeriod } from './accounting/goals.ts'
-import { bucketTotals } from './accounting/totals.ts'
+import { perActivityTotals } from './accounting/totals.ts'
 import { dateKey, shiftKey, type TimeWindow } from './time.ts'
 
-/** `days` bounds the duration side only; completions are used whole. */
+type DayAmounts = {
+  /** What a goal scores: `checkOffs` for a count activity, `tracked` otherwise. */
+  amounts: Map<DateKey, number>
+  /** 1 on each checked-off day, whatever the measure. */
+  checkOffs: Map<DateKey, number>
+  /** Milliseconds per day, 0 included for every day in `days`. */
+  tracked: Map<DateKey, number>
+}
+
+/**
+ * Tracked time checks the day off, and a `done: false` row on a tracked day is inert.
+ * Only `days` bounds the time side; completions are used whole.
+ */
 export function dayAmounts(
   activity: Activity,
   entries: Entry[],
   completions: Completion[],
   days: TimeWindow[],
   now: number,
-): Map<DateKey, number> {
-  if (activity.measure === 'count') {
-    return completionAmounts(activity.id, entries, completions, days, now)
-  }
-
-  return trackedByDay(activity.id, entries, days, now)
+): DayAmounts {
+  const tracked = trackedByDay(activity.id, entries, days, now)
+  const checkOffs = completionAmounts(activity.id, completions, tracked)
+  return { amounts: activity.measure === 'count' ? checkOffs : tracked, checkOffs, tracked }
 }
 
-export function trackedByDay(
+export const isChecked = (amounts: Map<DateKey, number>, day: DateKey) =>
+  (amounts.get(day) ?? 0) > 0
+
+function trackedByDay(
   activityId: string,
   entries: Entry[],
   days: TimeWindow[],
@@ -26,32 +39,26 @@ export function trackedByDay(
 ): Map<DateKey, number> {
   const own = entries.filter((entry) => entry.activityId === activityId)
   return new Map(
-    bucketTotals(own, days, now).map((bucket) => [
+    days.map((day) => [
       // The window's start: `end` is the next day's midnight.
-      dateKey(bucket.window.start),
-      bucket.perActivity.get(activityId) ?? 0,
+      dateKey(day.start),
+      perActivityTotals(own, day, now).get(activityId) ?? 0,
     ]),
   )
 }
 
-/**
- * Tracked time checks the day off, and a `done: false` row on a tracked day is inert.
- * Only `days` bounds the time side; completions are used whole.
- */
-export function completionAmounts(
+function completionAmounts(
   activityId: string,
-  entries: Entry[],
   completions: Completion[],
-  days: TimeWindow[],
-  now: number,
+  tracked: Map<DateKey, number>,
 ): Map<DateKey, number> {
   const amounts = new Map<DateKey, number>()
 
   for (const row of completions) {
     if (row.activityId === activityId && row.done) amounts.set(row.day, 1)
   }
-  for (const [day, tracked] of trackedByDay(activityId, entries, days, now)) {
-    if (tracked > 0) amounts.set(day, 1)
+  for (const [day, time] of tracked) {
+    if (time > 0) amounts.set(day, 1)
   }
 
   return amounts

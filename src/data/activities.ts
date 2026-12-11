@@ -1,27 +1,25 @@
 import { db } from './db.ts'
 import { stopActivity } from './entries.ts'
 import {
+  MAX_COUNT_TARGET,
   NOT_DELETED,
   displayMode,
+  isLive,
   newId,
   type Activity,
   type ActivityInput,
-  type Period,
 } from './types.ts'
-
-// `month: 31` lets "31 days in February" through; fix by scoring against the month's real length at read time.
-const MAX_COUNT_TARGET: Record<Period, number> = { day: 1, week: 7, month: 31 }
 
 export async function getActivities(includeArchived = false): Promise<Activity[]> {
   const ordered = await db.activities.orderBy('sortOrder').toArray()
   return ordered.filter(
-    (activity) => activity.deletedAt === NOT_DELETED && (includeArchived || !activity.archived),
+    (activity) => isLive(activity) && (includeArchived || !activity.archived),
   )
 }
 
-export async function getActivity(id: string): Promise<Activity | undefined> {
+async function getActivity(id: string): Promise<Activity | undefined> {
   const activity = await db.activities.get(id)
-  return activity?.deletedAt === NOT_DELETED ? activity : undefined
+  return activity && isLive(activity) ? activity : undefined
 }
 
 export async function saveActivity(input: ActivityInput): Promise<Activity> {
@@ -34,20 +32,8 @@ export async function saveActivity(input: ActivityInput): Promise<Activity> {
 
   const display = input.display ?? existing?.display ?? displayMode({ measure })
 
-  if (input.targetAmount !== undefined) {
-    // Negated so NaN is rejected too.
-    if (!(input.targetAmount > 0)) throw new Error('A target must be greater than zero.')
-
-    if (measure === 'count') {
-      if (!Number.isInteger(input.targetAmount)) {
-        throw new Error('A check-off target is a whole number of days.')
-      }
-      const ceiling = MAX_COUNT_TARGET[input.targetPeriod ?? 'day']
-      if (input.targetAmount > ceiling) {
-        throw new Error(`A target of more than ${ceiling} day(s) per ${input.targetPeriod ?? 'day'} can never be met.`)
-      }
-    }
-  }
+  const problem = invalidTarget(input)
+  if (problem) throw new Error(problem)
 
   const now = Date.now()
   const definition = {
@@ -88,7 +74,7 @@ export async function softDeleteActivity(id: string): Promise<void> {
 export async function getDeletedActivities(): Promise<Activity[]> {
   const all = await db.activities.toArray()
   return all
-    .filter((activity) => activity.deletedAt !== NOT_DELETED)
+    .filter((activity) => !isLive(activity))
     .sort((a, b) => b.deletedAt - a.deletedAt)
 }
 
@@ -103,6 +89,21 @@ export async function reorderActivities(orderedIds: string[]): Promise<void> {
       orderedIds.map((id, index) => db.activities.update(id, { sortOrder: index, updatedAt: now })),
     )
   })
+}
+
+function invalidTarget(input: ActivityInput): string | null {
+  if (input.targetAmount === undefined) return null
+  // Negated so NaN is rejected too.
+  if (!(input.targetAmount > 0)) return 'A target must be greater than zero.'
+  if (input.measure !== 'count') return null
+  if (!Number.isInteger(input.targetAmount)) return 'A check-off target is a whole number of days.'
+
+  const period = input.targetPeriod ?? 'day'
+  const ceiling = MAX_COUNT_TARGET[period]
+  if (input.targetAmount > ceiling) {
+    return `A target of more than ${ceiling} day(s) per ${period} can never be met.`
+  }
+  return null
 }
 
 // `sortOrder` is an append counter and reordering renumbers the list; use fractional keys only at larger sizes.

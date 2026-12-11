@@ -2,13 +2,15 @@ import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { IconButton } from './Button.tsx'
 
+export type ToastAction = { label: string; onAction: () => void }
+
 export default function Toast({
   message,
   action,
   onDismiss,
 }: {
   message: string
-  action?: { label: string; onAction: () => void }
+  action?: ToastAction
   onDismiss: () => void
 }): ReactNode {
   return (

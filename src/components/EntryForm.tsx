@@ -19,6 +19,7 @@ export default function EntryForm({
 }) {
   const [error, setError] = useState<string | null>(null)
   const entryId = draft.id
+  const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch })
 
   const submit = async () => {
     try {
@@ -41,7 +42,7 @@ export default function EntryForm({
         Activity
         <select
           value={draft.activityId}
-          onChange={(event) => onChange({ ...draft, activityId: event.target.value })}
+          onChange={(event) => set({ activityId: event.target.value })}
           className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         >
           <option value="">Choose an activity…</option>
@@ -59,7 +60,7 @@ export default function EntryForm({
         <input
           type="datetime-local"
           value={draft.start}
-          onChange={(event) => onChange({ ...draft, start: event.target.value })}
+          onChange={(event) => set({ start: event.target.value })}
           className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         />
       </label>
@@ -69,7 +70,7 @@ export default function EntryForm({
         <input
           type="datetime-local"
           value={draft.end}
-          onChange={(event) => onChange({ ...draft, end: event.target.value })}
+          onChange={(event) => set({ end: event.target.value })}
           className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         />
         {draft.wasOpen && (
@@ -83,7 +84,7 @@ export default function EntryForm({
         Note
         <input
           value={draft.note}
-          onChange={(event) => onChange({ ...draft, note: event.target.value })}
+          onChange={(event) => set({ note: event.target.value })}
           placeholder="optional"
           className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         />

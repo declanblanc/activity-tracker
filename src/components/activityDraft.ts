@@ -1,8 +1,7 @@
 /** Separate from `ActivityForm` so the form file exports only a component, which keeps fast refresh working. */
 import { displayMode } from '../data/types.ts'
 import type { ActivityInput, DisplayMode, Measure, Period } from '../data/types.ts'
-
-const HOUR = 60 * 60 * 1000
+import { HOUR } from '../lib/time.ts'
 
 export type Draft = {
   name: string

@@ -1,12 +1,18 @@
 import { X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router'
 import Button, { IconLink } from '../components/ui/Button.tsx'
 import { deleteAllData } from '../data/db.ts'
 import { getPref, setPref } from '../data/prefs.ts'
 import { syncNow } from '../data/sync.ts'
-import { exportCsv, exportJson, importJson, restoreJson } from '../data/transfer.ts'
-import { toDateTimeInput } from '../lib/time.ts'
+import {
+  exportCsv,
+  exportJson,
+  importJson,
+  restoreJson,
+  type ImportResult,
+} from '../data/transfer.ts'
+import { formatTimestamp, todayKey } from '../lib/time.ts'
 
 type Section = 'data' | 'app' | 'sync' | 'delete' | 'seed'
 type Status = { tone: 'ok' | 'error'; message: string; section: Section } | null
@@ -38,16 +44,17 @@ export default function Settings() {
 
   const exportFile = (extension: 'json' | 'csv', type: string, build: () => Promise<string>) =>
     run('data', async () => {
-      const name = `activity-tracker-${toDateTimeInput(Date.now()).slice(0, 10)}.${extension}`
+      const name = `activity-tracker-${todayKey()}.${extension}`
       download(name, await build(), type)
       return `Saved ${name}.`
     })
 
   const saveToken = () =>
     void run('sync', async () => {
-      setPref('syncToken', token.trim())
-      setToken(token.trim())
-      return token.trim().length === 0 ? 'Sync turned off on this device.' : 'Sync token saved.'
+      const trimmed = token.trim()
+      setPref('syncToken', trimmed)
+      setToken(trimmed)
+      return trimmed.length === 0 ? 'Sync turned off on this device.' : 'Sync token saved.'
     })
 
   async function syncAndReport(): Promise<string> {
@@ -58,14 +65,7 @@ export default function Settings() {
   }
 
   async function importFile(file: File) {
-    await run('data', async () => {
-      const { activities, entries, completions } = await importJson(await file.text())
-      return (
-        `Imported ${activities} ${plural(activities, 'activity', 'activities')}, ` +
-        `${entries} ${plural(entries, 'entry', 'entries')} and ` +
-        `${completions} ${plural(completions, 'check-off', 'check-offs')}.`
-      )
-    })
+    await run('data', async () => `Imported ${counts(await importJson(await file.text()))}.`)
     if (fileInput.current) fileInput.current.value = ''
   }
 
@@ -76,14 +76,10 @@ export default function Settings() {
         'other devices. This cannot be undone.',
     )
     if (proceed) {
-      await run('data', async () => {
-        const { activities, entries, completions } = await restoreJson(await file.text())
-        return (
-          `Restored ${activities} ${plural(activities, 'activity', 'activities')}, ` +
-          `${entries} ${plural(entries, 'entry', 'entries')} and ` +
-          `${completions} ${plural(completions, 'check-off', 'check-offs')} from the backup.`
-        )
-      })
+      await run(
+        'data',
+        async () => `Restored ${counts(await restoreJson(await file.text()))} from the backup.`,
+      )
     }
     if (restoreInput.current) restoreInput.current.value = ''
   }
@@ -97,12 +93,7 @@ export default function Settings() {
     if (!proceed) return
     void run('seed', async () => {
       const { seedSampleData } = await import('../data/seed.ts')
-      const { activities, entries, completions } = await seedSampleData()
-      return (
-        `Wrote ${activities} ${plural(activities, 'activity', 'activities')}, ` +
-        `${entries} ${plural(entries, 'entry', 'entries')} and ` +
-        `${completions} ${plural(completions, 'check-off', 'check-offs')}.`
-      )
+      return `Wrote ${counts(await seedSampleData())}.`
     })
   }
 
@@ -148,26 +139,8 @@ export default function Settings() {
             Replace all data
           </Button>
         </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void importFile(file)
-          }}
-        />
-        <input
-          ref={restoreInput}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void restoreFile(file)
-          }}
-        />
+        <JsonFileInput ref={fileInput} onFile={(file) => void importFile(file)} />
+        <JsonFileInput ref={restoreInput} onFile={(file) => void restoreFile(file)} />
         <StatusLine status={status} section="data" />
       </Section>
 
@@ -226,7 +199,7 @@ export default function Settings() {
         <p className="mt-3 text-sm text-ink-muted">
           {lastSyncAt === 0
             ? 'Never synced from this device.'
-            : `Last synced ${toDateTimeInput(lastSyncAt).replace('T', ' ')}.`}
+            : `Last synced ${formatTimestamp(lastSyncAt)}.`}
         </p>
         <StatusLine status={status} section="sync" />
       </Section>
@@ -310,6 +283,32 @@ function download(name: string, text: string, type: string): void {
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many)
 
+const counts = ({ activities, entries, completions }: ImportResult) =>
+  `${activities} ${plural(activities, 'activity', 'activities')}, ` +
+  `${entries} ${plural(entries, 'entry', 'entries')} and ` +
+  `${completions} ${plural(completions, 'check-off', 'check-offs')}`
+
+function JsonFileInput({
+  ref,
+  onFile,
+}: {
+  ref: Ref<HTMLInputElement>
+  onFile: (file: File) => void
+}) {
+  return (
+    <input
+      ref={ref}
+      type="file"
+      accept="application/json,.json"
+      className="hidden"
+      onChange={(event) => {
+        const file = event.target.files?.[0]
+        if (file) onFile(file)
+      }}
+    />
+  )
+}
+
 function StatusLine({ status, section }: { status: Status; section: Section }) {
   if (!status || status.section !== section) return null
 
@@ -323,7 +322,7 @@ function StatusLine({ status, section }: { status: Status; section: Section }) {
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mt-4 panel p-4">
       <h2 className="font-medium text-ink">{title}</h2>

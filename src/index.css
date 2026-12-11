@@ -16,7 +16,6 @@
   --color-raised-hover: var(--color-neutral-700);
   --color-recess: var(--color-neutral-950);
   --color-line: var(--color-neutral-800);
-  --color-line-subtle: var(--color-neutral-900);
 
   --color-ink: var(--color-neutral-100);
   --color-ink-soft: var(--color-neutral-300);
@@ -32,8 +31,6 @@
 
   --color-positive: var(--color-emerald-400);
   --color-danger: var(--color-rose-400);
-
-  --color-orphan: var(--color-neutral-500);
 
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 

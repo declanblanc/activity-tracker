@@ -8,6 +8,7 @@ import { formatDuration, formatSlice, formatSpan, formatTime } from '../lib/form
 import {
   dateKey,
   FINER,
+  HOUR,
   parseKey,
   slicesOf,
   spanWindow,
@@ -27,7 +28,7 @@ const SPANS: { value: Span; label: string }[] = [
   { value: 'year', label: 'Year' },
 ]
 
-const PAST_DAY_DEFAULT_END = 13 * 60 * 60 * 1000
+const PAST_DAY_DEFAULT_END = 13 * HOUR
 
 /** Scale, position and any half-typed correction are component state: the sheet unmounts on close, which puts the view back on today. */
 export default function TimeSpent({
