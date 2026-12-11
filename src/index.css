@@ -86,9 +86,32 @@ html {
     background-color: var(--activity);
   }
 
-  /* Dimmer than an empty square, so a day before the activity existed reads as no data rather than a miss. */
+  /**
+   * A day before the activity existed is a dashed slash, not a square, so it reads as no data rather than a miss.
+   * Square corners let the slashes meet across the grid as diagonal lines. The dashes are on `::before` because a
+   * mask on the square would also hide its focus ring.
+   */
   .heat-square[data-credit='untracked'] {
-    background-color: color-mix(in oklab, var(--color-raised) 45%, transparent);
+    position: relative;
+    border-radius: 0;
+    background-color: transparent;
+  }
+
+  /**
+   * The 13px square's diagonal is 18.39px and the 3px gap adds 4.24px between squares. Three 3.3px dashes with
+   * 4.24px gaps fill the diagonal, so every gap on a line, inside a square or between two, is the same.
+   */
+  .heat-square[data-credit='untracked']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.75px),
+      var(--color-raised-hover) calc(50% - 0.75px) calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    );
+    mask-image: repeating-linear-gradient(45deg, #000 0 3.3px, transparent 3.3px 7.543px);
   }
 
   @media (hover: hover) {
