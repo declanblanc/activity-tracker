@@ -14,6 +14,7 @@ import Toast, { type ToastAction } from '../components/ui/Toast.tsx'
 import {
   getActivities,
   reorderActivities,
+  restoreActivity,
   saveActivity,
   softDeleteActivity,
 } from '../data/activities.ts'
@@ -97,7 +98,7 @@ export default function Activities() {
     showToast(`Deleted “${activity.name}”`, {
       label: 'Undo',
       onAction: () => {
-        void saveActivity(activity)
+        void restoreActivity(activity.id)
         setToast(null)
       },
     })
