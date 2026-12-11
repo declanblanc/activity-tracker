@@ -211,6 +211,20 @@ describe('getDeletedActivities and restoreActivity', () => {
     expect((await getActivities()).map((a) => a.name)).toEqual(['Sleeping'])
     expect(await getDeletedActivities()).toEqual([])
   })
+
+  it('puts the activity back where it was, with its original createdAt', async () => {
+    await create({ name: 'Sleeping' })
+    const middle = await create({ name: 'Deep Work' })
+    await create({ name: 'Exercise' })
+    await softDeleteActivity(middle.id)
+
+    await restoreActivity(middle.id)
+
+    const restored = await db.activities.get(middle.id)
+    expect(restored?.sortOrder).toBe(middle.sortOrder)
+    expect(restored?.createdAt).toBe(middle.createdAt)
+    expect((await getActivities()).map((a) => a.name)).toEqual(['Sleeping', 'Deep Work', 'Exercise'])
+  })
 })
 
 describe('reorderActivities', () => {
