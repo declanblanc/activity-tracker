@@ -63,7 +63,7 @@ export function onLocalChange(changed: () => void): () => void {
   return () => subscription.unsubscribe()
 }
 
-// ponytail: intentional hard delete, the one in `data/`. Only clears the local copy; a later sync re-merges from other devices. Prefs are untouched.
+// Intentional hard delete, the one in `data/`. Only clears the local copy; a later sync re-merges from other devices. Prefs are untouched.
 export async function deleteAllData(): Promise<void> {
   // Otherwise the next sync reads this device's emptiness as agreement with the server (304) and the data does not come back.
   setPref('mergedServerVersion', 0)

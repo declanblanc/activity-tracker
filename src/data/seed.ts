@@ -6,7 +6,6 @@ import type { Activity, ActivityInput } from './types.ts'
 import { dateKey } from '../lib/time.ts'
 
 // Generated relative to `now` (a fixture would drift) with a seeded `random`, so runs are deterministic.
-// ponytail: dev-only, imported dynamically by Settings. If a screen needs data this lacks, add an activity here.
 
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE

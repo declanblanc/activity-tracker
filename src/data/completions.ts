@@ -2,7 +2,7 @@ import { db } from './db.ts'
 import { completionId, type Completion, type DateKey } from './types.ts'
 
 // Whole table on purpose, so totals and streaks are all-time.
-// ponytail: O(n) read on every dashboard open (~15k rows, a few hundred KB). If slow, range on `day` and accept a bounded total, or keep a running count.
+// O(n) read on every dashboard open (~15k rows, a few hundred KB). If slow, range on `day` and accept a bounded total, or keep a running count.
 export async function getCompletions(): Promise<Completion[]> {
   return db.completions.toArray()
 }

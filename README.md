@@ -1,114 +1,85 @@
 # Activity Tracker
 
-Two kinds of thing in one app.
+Habits you check off and time you track, in one offline-first app.
 
-Some things you just **check off**: stretched today, took the pills, wrote something. One tap a
-day, and what you want to see is a wall of filled squares and a streak.
+[![CI](https://github.com/declanblanc/activity-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/declanblanc/activity-tracker/actions/workflows/ci.yml)
 
-Other things you want the **hours** for: deep work, sleep, a fast. You flip a timer on and off,
-possibly several at once, and what you want to see is where the day went.
+Some things you just **check off**: stretched today, took the pills, wrote something. One tap a day, and what you want to see is a wall of filled squares and a streak.
 
-This tracks both, side by side, on one screen. No account and no subscription — it is an
-installable PWA that reads and writes a local database, so every screen works with no network.
+Other things you want the **hours** for: deep work, sleep, a fast. You flip a timer on and off, possibly several at once, and what you want to see is where the day went.
 
-There is a server, but only as a courier. Optional cloud sync keeps a copy of the database on a
-Cloudflare Worker so it survives a cleared cache and reaches a second device; paste one shared
-token into Settings on each device to turn it on. Two devices left open stay in step within a few
-seconds of each other, without either being refreshed. The local database stays the source every
-screen reads. See [DEPLOY.md](DEPLOY.md).
+Activity Tracker does both on one screen. There is no account and no subscription: it is an installable PWA backed by a local database, so every screen works with no network.
 
-## Running it
+## Features
+
+- A contribution grid and streak for each habit, with a daily, weekly or monthly goal.
+- Timers that can run at the same time, with history by day, week, month or year.
+- Every activity can be both checked off and timed. A day with tracked time counts as checked off.
+- JSON export and import, CSV export, and optional sync between devices.
+
+## Quick start
 
 ```bash
+git clone https://github.com/declanblanc/activity-tracker.git
+cd activity-tracker
 npm install
 npm run dev
 ```
 
-Four scripts, all expected to stay green: `typecheck`, `lint`, `test`, `build`.
+In development, Settings has a button to load sample data. CI runs Node.js 24.
 
-`npm run preview` builds and serves for real, which is the only way to exercise the service
-worker and the update prompt.
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Dev server. No service worker and no sync API. |
+| `npm run build` | Typecheck and build to `dist/`. |
+| `npm run preview` | Serve the production build, to test the service worker and update prompt. |
+| `npm run dev:worker` | Serve the build behind the Worker with a local D1 and sync token `dev-token`, to test sync. |
 
-`npm run dev:worker` builds and serves the app *behind the Worker*, with a local D1 and the sync
-token `dev-token` — the only way to exercise sync, because `npm run dev` has no `/api/data`. Two
-browser origins (`localhost:8787` and `127.0.0.1:8787`) get separate databases, which is how to
-watch one "device" pick up the other's change.
+`typecheck`, `lint` and `test` run the remaining checks. CI runs all four on every push.
 
-## How it is built
+To test sync between two devices locally, run `npm run dev:worker` and open both `http://localhost:8787` and `http://127.0.0.1:8787`. Each origin gets its own database.
 
-Vite + React + TypeScript + Tailwind v4, Dexie over IndexedDB, date-fns for calendars, lucide
-for icons. Installable and fully offline — every screen works with no
-network, because all the data is local.
+## Your data
 
-## The one idea worth knowing
+Everything lives in IndexedDB on the device. Clearing site data erases it unless sync is on or you have an export.
 
-An activity has a **measure**, and it is the only field that changes what the app does with it:
+Settings → Data has four options:
 
-- `count` — checked off once per local day, stored as `Completion` rows.
-- `duration` — runs a timer, stored as `Entry` intervals.
+- Export JSON writes everything, deletions included.
+- Import JSON merges a backup in, keeping the newer copy of each record, so an old backup cannot undo later changes.
+- Replace all data overwrites everything with a backup.
+- Export CSV is for spreadsheets and cannot be imported back.
 
-Everything else is shared: icon, colour, goal, archive, order, soft delete, the streak, the goals
-panel.
+## Sync
 
-That sharing is the whole point, and it works because of one function. `dayAmounts` in
-[src/lib/days.ts](src/lib/days.ts) reduces either measure to **one number per local day** — `1`
-for a logged day, or milliseconds tracked within that day. It is the only place `measure` is
-branched on. Past it, `periodAmounts` folds days into weeks and months and `streaks` scores them,
-neither knowing nor caring which kind of activity it is looking at.
+Sync is optional. A Cloudflare Worker stores the whole database as one JSON blob in D1, behind a shared token. Paste the same token into Settings → Sync on each device to turn it on. Each device merges the server's copy into its own and uploads the result; the app always reads the local database.
 
-So "3 days of 5 this week" and "2h 45m of 4h today" go through exactly the same code.
+### Deploying your own
 
-What is *not* shared is how history gets drawn, and deliberately so. A check-off activity gets the
-contribution grid, which answers "on which days did this happen". A timed one gets its time spent
-by day, week, month or year, which can show *how much* — a square
-that is merely on or off would make twenty minutes and six hours look identical.
+1. Run `npx wrangler login` with a Cloudflare account.
+2. Create the database and put its id in [`wrangler.jsonc`](wrangler.jsonc):
+   ```bash
+   npx wrangler d1 create activity-tracker
+   ```
+3. Generate a token, save it somewhere safe, then store it as a Worker secret:
+   ```bash
+   npx wrangler secret put SYNC_TOKEN
+   ```
+4. Add `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repository secrets.
+5. Push to `main`. Once the checks pass, CI applies D1 migrations and deploys.
 
-## The two screens
+## Project structure
 
-- **Activities** — every activity as a card. Check-offs carry a tick and a grid; timers carry
-  a start/stop toggle and a live reading. Tapping a card's name opens its **sheet**, which is where
-  that activity's history, streaks, goal, and its recorded stretches live.
-- **Settings** — export, import, update check. Reached from the cog in the Activities header;
-  there is no tab bar or sidebar.
+```text
+src/
+├── screens/        Activities, Settings, Deleted activities
+├── components/     Cards, the activity sheet, forms, heat grid, sync agent
+│   └── ui/         Shared primitives
+├── data/           Everything that touches Dexie, prefs or the network
+├── lib/            Calendar math, formatting, per-day amounts
+│   └── accounting/ Goal, streak and total logic
+worker/             Cloudflare Worker for sync
+migrations/         D1 schema
+```
 
-There is no separate log screen. An activity's sheet shows its time spent over any day, week, month
-or year, and a day lists its stretches, each of which opens the form that corrects it. The
-trade-off is that there is no one place showing every activity's stretches for a given day.
-
-## Where the data lives
-
-IndexedDB, on this device only. **Clearing site data erases your history.**
-
-Settings → Export writes a JSON file with everything in it, tombstones included. Import merges
-rather than overwrites: last write wins per record, so re-importing a stale backup cannot roll
-back a day you logged after it was taken. There is also a CSV export for a spreadsheet, which
-cannot be imported back, and says so.
-
-## Five details that look like details but are not
-
-**Days are named by local calendar parts, never `toISOString()`.** Logging something at 6pm
-Tuesday in California would otherwise fill in Wednesday's square.
-
-**Day arithmetic steps the date field, never `± 86_400_000`.** DST would skip or repeat a day
-twice a year, silently corrupting every streak. Both of these are covered by
-[src/lib/time.test.ts](src/lib/time.test.ts), pinned to `America/Los_Angeles`.
-
-**The week starts on `WEEK_STARTS_ON`, one shared constant.** A heat column and the week the
-goals panel scores must be the same seven days; date-fns's default would move one of them if a
-locale were ever configured.
-
-**A cleared day is stored as `done: false`, not as a deleted row.** The row records that a
-decision was made; only `done` says which way. Delete it and "I cleared this day" becomes
-indistinguishable from "I never touched it", so a stale import would bring it back.
-
-**Two numbers that are not meant to agree.** A per-activity total sums that activity's own
-intervals, so overlapping timers each count in full. Tracked wall-clock is the *union* across
-every activity, counting shared time once. The second is what makes "untracked" mean anything;
-reconciling them would break both.
-
-## Streaks
-
-A streak counts periods at the goal's own period — days for a daily goal, weeks for a weekly
-one. A period still in progress is **skipped rather than counted as a miss**, so the number does
-not read zero every morning until you get round to the day. But a period that has *already* met
-its goal counts immediately: ticking the last box is exactly when the number should move.
+[AGENTS.md](AGENTS.md) records the design constraints.

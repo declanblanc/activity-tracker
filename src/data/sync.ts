@@ -1,6 +1,6 @@
 // Both halves are conditional on the blob's server `updatedAt` (`If-None-Match` on download, `If-Match` on upload). Both are required: the upload CAS heals the lost-update race.
-// ponytail: the whole database moves on every sync with changes (a few hundred KB). If it reaches MBs, push records above an `updatedAt` watermark and merge per record server-side.
-// ponytail: another device sees a change on its next poll. A Durable Object WebSocket could push it, but that is a server rewrite.
+// The whole database moves on every sync with changes (a few hundred KB). If it reaches MBs, push records above an `updatedAt` watermark and merge per record server-side.
+// Another device sees a change on its next poll. A Durable Object WebSocket could push it, but that is a server rewrite.
 
 import { latestLocalChange } from './db.ts'
 import { getPref, setPref } from './prefs.ts'
