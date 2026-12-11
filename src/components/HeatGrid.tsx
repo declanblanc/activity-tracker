@@ -62,7 +62,8 @@ export function HeatGrid({
   } as CSSProperties
 
   return (
-    <div ref={scroller} className="overflow-x-auto overscroll-x-contain py-0.5">
+    // The scroller clips, so `p-1` leaves room for the 4px focus ring and the today outline; the negative margins keep the squares where they were.
+    <div ref={scroller} className="-mx-1 -my-0.5 overflow-x-auto overscroll-x-contain p-1">
       <div style={gridStyle}>
         {cells.map((day, index) =>
           day === null ? (
