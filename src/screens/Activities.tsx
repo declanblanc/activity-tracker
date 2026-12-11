@@ -267,6 +267,9 @@ export default function Activities() {
               <ArrowUpDown className="size-5" aria-hidden />
             </IconButton>
           )}
+          <IconLink to="/settings" label="Settings">
+            <SettingsIcon className="size-5" aria-hidden />
+          </IconLink>
           <IconButton
             label="Add activity"
             variant="primary"
@@ -275,9 +278,6 @@ export default function Activities() {
           >
             <Plus className="size-5" aria-hidden />
           </IconButton>
-          <IconLink to="/settings" label="Settings">
-            <SettingsIcon className="size-5" aria-hidden />
-          </IconLink>
         </div>
       </header>
 
