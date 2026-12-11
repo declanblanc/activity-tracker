@@ -7,7 +7,7 @@ import { blankDraft, draftFrom, toInput, type Draft } from '../components/activi
 import { CountCard, DurationCard } from '../components/ActivityCard.tsx'
 import ActivityGrid from '../components/ActivityGrid.tsx'
 import ActivitySheet from '../components/ActivitySheet.tsx'
-import Button, { IconLink } from '../components/ui/Button.tsx'
+import Button, { IconButton, IconLink } from '../components/ui/Button.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import { Modal } from '../components/ui/Modal.tsx'
 import Toast, { type ToastAction } from '../components/ui/Toast.tsx'
@@ -225,8 +225,8 @@ export default function Activities() {
         <h1 className="text-xl font-semibold text-ink">Activities</h1>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {visible.length > 0 && (
-            <Button
-              variant="ghost"
+            <IconButton
+              label="Compact"
               aria-pressed={compact}
               onClick={() => {
                 const next = !compact
@@ -234,24 +234,26 @@ export default function Activities() {
                 setCompact(next)
               }}
             >
-              <Rows3 className="size-4" aria-hidden />
-              <span className="sr-only sm:not-sr-only">{compact ? 'Expand' : 'Compact'}</span>
-            </Button>
+              <Rows3 className="size-5" aria-hidden />
+            </IconButton>
           )}
           {visible.length > 1 && (
-            <Button
-              variant="ghost"
+            <IconButton
+              label="Reorder"
               aria-pressed={editing}
               onClick={() => setEditing((on) => !on)}
             >
-              <ArrowUpDown className="size-4" aria-hidden />
-              <span className="sr-only sm:not-sr-only">{editing ? 'Done' : 'Reorder'}</span>
-            </Button>
+              <ArrowUpDown className="size-5" aria-hidden />
+            </IconButton>
           )}
-          <Button variant="primary" onClick={addActivity} className="max-md:hidden">
-            <Plus className="size-4" aria-hidden />
-            Add activity
-          </Button>
+          <IconButton
+            label="Add activity"
+            variant="primary"
+            onClick={addActivity}
+            className="max-md:hidden"
+          >
+            <Plus className="size-5" aria-hidden />
+          </IconButton>
           <IconLink to="/settings" label="Settings">
             <SettingsIcon className="size-5" aria-hidden />
           </IconLink>
