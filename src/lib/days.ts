@@ -3,7 +3,7 @@ import type { ScoredPeriod } from './accounting/goals.ts'
 import { perActivityTotals } from './accounting/totals.ts'
 import { dateKey, shiftKey, type TimeWindow } from './time.ts'
 
-export type DayAmounts = {
+type DayAmounts = {
   /** What a goal scores: `checkOffs` for a count activity, `tracked` otherwise. */
   amounts: Map<DateKey, number>
   /** 1 on each checked-off day, whatever the measure. */

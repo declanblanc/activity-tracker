@@ -1,8 +1,9 @@
 import { vi } from 'vitest'
+import { HOUR } from '../lib/time.ts'
 import { db } from './db.ts'
 import { NOT_DELETED, completionId, type Activity, type Completion, type Entry } from './types.ts'
 
-export const HOUR = 60 * 60 * 1000
+export { HOUR }
 export const T0 = Date.UTC(2026, 0, 15, 8)
 
 export function activity(fields: Partial<Activity> = {}): Activity {

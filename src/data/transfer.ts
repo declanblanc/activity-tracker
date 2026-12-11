@@ -1,4 +1,4 @@
-import { dateKey, formatTimestamp, parseKey } from '../lib/time.ts'
+import { formatTimestamp, parseKey } from '../lib/time.ts'
 import { db } from './db.ts'
 import { getOpenEntries } from './entries.ts'
 import {
@@ -92,7 +92,7 @@ export async function exportCsv(): Promise<string> {
       cells: [
         nameOf(entry.activityId),
         'duration' satisfies Measure,
-        dateKey(entry.startedAt),
+        formatTimestamp(entry.startedAt).slice(0, 10),
         formatTimestamp(entry.startedAt),
         running ? '' : formatTimestamp(entry.endedAt),
         running ? '' : String(Math.round((entry.endedAt - entry.startedAt) / 60_000)),
@@ -158,7 +158,6 @@ export async function restoreJson(text: string): Promise<ImportResult> {
     await db.activities.clear()
     await db.entries.clear()
     await db.completions.clear()
-    // After the clears, so the open-entry check reads only what this restore writes.
     return writeMerged(activities, entries, completions)
   })
 }

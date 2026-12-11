@@ -14,8 +14,8 @@ export async function getOpenEntries(): Promise<Entry[]> {
   return open.filter(isLive)
 }
 
-// Intersects the window: `endedAt > rangeStart AND startedAt < rangeEnd`. Anchoring on `startedAt`
-// would drop an entry that began before the window (23:00 to 07:00).
+// Callers scan `endedAt > rangeStart`; with `startedAt < rangeEnd` here, together they intersect the
+// window. Anchoring on `startedAt` would drop an entry that began before the window (23:00 to 07:00).
 const liveInWindow = (candidates: Entry[], rangeEnd: number) =>
   candidates
     .filter((entry) => entry.startedAt < rangeEnd && isLive(entry))

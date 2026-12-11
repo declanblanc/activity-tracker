@@ -13,7 +13,7 @@ import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
 import { shiftKey } from '../lib/time.ts'
 import { activityVars } from './activityVars.ts'
 import { DaySquare, HeatGrid } from './HeatGrid.tsx'
-import { TimerReadout } from './TimerReading.tsx'
+import { TimerReadout } from './TimerText.tsx'
 
 const CARD_MAX_WEEKS = 26
 
