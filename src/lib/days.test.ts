@@ -58,8 +58,6 @@ describe('dayAmounts for a count activity', () => {
   })
 
   it('gives a cleared day nothing, so it reads as a miss', () => {
-    // `done: false` is a recorded decision, not an absence — but for scoring it is a zero,
-    // exactly as a day with no row at all is.
     const amounts = dayAmounts(counted, [], [completion('2026-08-03', false)], days, Date.now())
     expect(amounts.get('2026-08-03')).toBeUndefined()
   })
@@ -76,8 +74,6 @@ describe('dayAmounts for a count activity', () => {
   })
 
   it('checks a day off because the timer ran on it', () => {
-    // The two axes are one habit: a day you tracked is a day you did the thing, and it fills
-    // its square and feeds the streak without also asking for a tap.
     const at = local('2026-08-03T10:00:00-07:00')
     const amounts = dayAmounts(counted, [entry(at, at + HOUR)], [], days, now)
     expect(amounts.get('2026-08-03')).toBe(1)
@@ -97,8 +93,6 @@ describe('dayAmounts for a count activity', () => {
   })
 
   it('keeps a tracked day checked off, whatever the stored row says', () => {
-    // The interval is the record that the day happened, so `done: false` cannot take it back —
-    // deleting the time is what clears the day, and the dashboard says so on the tap.
     const at = local('2026-08-03T10:00:00-07:00')
     const cleared = [completion('2026-08-03', false)]
     const amounts = dayAmounts(counted, [entry(at, at + HOUR)], cleared, days, now)
@@ -106,7 +100,6 @@ describe('dayAmounts for a count activity', () => {
   })
 
   it('leaves a cleared day cleared when no time was tracked on it', () => {
-    // `done: false` is still the un-log gesture; it is only tracked time it cannot outrank.
     const amounts = dayAmounts(counted, [], [completion('2026-08-03', false)], days, now)
     expect(amounts.get('2026-08-03')).toBeUndefined()
   })
@@ -118,8 +111,6 @@ describe('dayAmounts for a count activity', () => {
   })
 
   it('credits tracked time only inside the days it was handed', () => {
-    // Completions arrive whole, so they are all-time; time is bounded by whatever range the
-    // screen read. A day outside it is not credited — the bound `dayAmounts` documents.
     const old = local('2019-01-01T10:00:00-08:00')
     const amounts = dayAmounts(counted, [entry(old, old + HOUR)], [], days, now)
     expect(amounts.get('2019-01-01')).toBeUndefined()
@@ -145,8 +136,6 @@ describe('dayAmounts for a duration activity', () => {
   })
 
   it('splits an entry that spans midnight across two keys that sum to its length', () => {
-    // The 23:00→07:00 sleep entry: the case that makes an `endedAt`-anchored read necessary
-    // and a naive "entries that started today" read wrong.
     const entries = [
       entry(local('2026-08-02T23:00:00-07:00'), local('2026-08-03T07:00:00-07:00')),
     ]
@@ -173,8 +162,7 @@ describe('dayAmounts for a duration activity', () => {
   })
 
   it('names each day by its local parts, not by UTC', () => {
-    // 18:00 in Los Angeles is already tomorrow in UTC. Keying off `toISOString()` would
-    // file the evening under the wrong square.
+    // 18:00 in Los Angeles is already tomorrow in UTC.
     const entries = [entry(local('2026-08-03T18:30:00-07:00'), local('2026-08-03T19:00:00-07:00'))]
     const later = local('2026-08-03T20:00:00-07:00')
     const amounts = dayAmounts(timed, entries, [], trailingWindows(later, 'day', 3), later)
@@ -213,7 +201,6 @@ describe('dayAmounts across DST', () => {
     const now = local('2026-11-03T12:00:00-08:00')
     const days = dayWindowsIn({ start: local('2026-10-30T00:00:00-07:00'), end: now })
     const amounts = dayAmounts(activity({ measure: 'count' }), [], [], days, now)
-    // The count branch returns no keys, so assert on the windows the duration branch reads.
     expect(amounts.size).toBe(0)
     expect(days.map((day) => dateKey(day.start))).toEqual([
       '2026-10-30',
@@ -261,8 +248,6 @@ describe('periodAmounts', () => {
   })
 
   it('sums exactly seven days across a spring-forward week', () => {
-    // The week is 167 hours long, but it is still seven calendar days, and stepping by
-    // `shiftKey` visits each of them once.
     const dstNow = local('2026-03-10T12:00:00-07:00')
     const week = weekWindow(dstNow)
     const amounts = new Map(
@@ -283,8 +268,6 @@ describe('periodAmounts', () => {
   })
 
   it('agrees with bucketTotals over the same week — the equivalence this rests on', () => {
-    // Summing per-day amounts into a week must give what accounting gives for the week
-    // directly. If these ever diverge, a heat column and its goal disagree.
     const timed = activity({})
     const entries = [
       entry(local('2026-08-02T23:00:00-07:00'), local('2026-08-03T07:00:00-07:00')),
@@ -316,8 +299,6 @@ describe('periodAmounts', () => {
   })
 
   it('reads an uncovered day as zero, which is why callers derive both lists from one range', () => {
-    // Documented hazard rather than desired behaviour: a streak would break at the edge of
-    // the horizon if a caller passed windows the amounts do not cover.
     const amounts = new Map([['2026-08-03', 1]])
     const yesterday = dayWindow(local('2026-08-02T12:00:00-07:00'))
     expect(periodAmounts(amounts, [yesterday])[0].total).toBe(0)

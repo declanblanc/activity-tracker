@@ -1,8 +1,3 @@
-/**
- * One number with a label under it, as a `<dl>` term-and-definition pair.
- *
- * The caller supplies the `<dl>`, so a row of these is one list rather than three.
- */
 export default function Stat({
   label,
   value,
@@ -10,7 +5,6 @@ export default function Stat({
 }: {
   label: string
   value: string | number
-  /** The unit, small and beside the number. Omitted when `value` already carries one. */
   unit?: string
 }) {
   return (

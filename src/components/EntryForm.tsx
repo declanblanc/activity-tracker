@@ -4,16 +4,6 @@ import { saveEntry, softDeleteEntry } from '../data/entries.ts'
 import type { Activity } from '../data/types.ts'
 import { toInput, type Draft } from './entryDraft.ts'
 
-/**
- * One entry, edited or created. The same form does both, because "add a forgotten
- * entry" and "fix a recorded one" differ only in whether an id comes with it.
- *
- * Nothing is validated here: `saveEntry` is the trust boundary, and its messages are
- * written for the user. The form's only job is to render what it throws.
- *
- * An activity's sheet opens it, from a row in that activity's history to correct the record or
- * blank to add a forgotten one.
- */
 export default function EntryForm({
   draft,
   activities,
@@ -25,15 +15,9 @@ export default function EntryForm({
   activities: Activity[]
   onChange: (draft: Draft) => void
   onClose: () => void
-  /**
-   * The surface and the spacing are the caller's. A form tucked under a list row wants its own
-   * `panel`; the same form filling a sheet is already on one, and a panel inside a panel reads as a
-   * second card for no reason.
-   */
   className?: string
 }) {
   const [error, setError] = useState<string | null>(null)
-  // Held in a const so the delete handler keeps the narrowing the JSX guard gives it.
   const entryId = draft.id
 
   const submit = async () => {
@@ -60,11 +44,8 @@ export default function EntryForm({
           onChange={(event) => onChange({ ...draft, activityId: event.target.value })}
           className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         >
-          {/* An empty first option so "no activity chosen" is a state the form can be
-              in, and `saveEntry` is the one that says so. */}
           <option value="">Choose an activity…</option>
           {activities.map((activity) => (
-            // Archived activities are offered: correcting old data is the whole point.
             <option key={activity.id} value={activity.id}>
               {activity.name}
               {activity.archived ? ' (archived)' : ''}
@@ -126,8 +107,7 @@ export default function EntryForm({
 }
 
 function confirmDelete(id: string, onDeleted: () => void) {
-  // ponytail: window.confirm, as on the Activities screen. The platform dialog is
-  // already accessible and dismissible, and a delete is rare enough not to style.
+  // ponytail: window.confirm, as on the Activities screen; a delete is rare enough not to style.
   if (confirm('Delete this entry? Totals will stop counting it.')) {
     void softDeleteEntry(id).then(onDeleted)
   }

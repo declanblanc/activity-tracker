@@ -1,17 +1,3 @@
-/**
- * The file boundary: JSON backup out, JSON backup in, CSV out.
- *
- * On disk both absences are `null` — `endedAt: null` for a running entry, `deletedAt: null`
- * for a live record — so a backup file is readable without knowing the sentinel encoding
- * `types.ts` documents. This module is the only place that translation happens.
- *
- * Completions need no such translation, which is a small dividend of `done: false` being
- * their tombstone rather than a `deletedAt`.
- *
- * Tombstones are exported too, so a re-import round-trips exactly rather than resurrecting
- * everything the owner has deleted.
- */
-
 import { parseKey, toDateTimeInput } from '../lib/time.ts'
 import { db } from './db.ts'
 import {
@@ -27,20 +13,16 @@ import {
   type Period,
 } from './types.ts'
 
-/** Bumped only when the on-disk shape changes in a way an older build cannot read. */
 export const FORMAT_VERSION = 1
 
-/** An `Activity` as written to disk: `deletedAt` is `null` when the record is live. */
 type ExportedActivity = Omit<Activity, 'deletedAt'> & { deletedAt: number | null }
 
-/** An `Entry` as written to disk: `endedAt` is `null` while it runs, and `note` always present. */
 type ExportedEntry = Omit<Entry, 'endedAt' | 'note' | 'deletedAt'> & {
   endedAt: number | null
   note: string | null
   deletedAt: number | null
 }
 
-/** A `Completion` needs no translation — it has no sentinel-encoded field. */
 type ExportedCompletion = Completion
 
 export type TransferFile = {
@@ -53,7 +35,6 @@ export type TransferFile = {
 
 const nullIfAbsent = (deletedAt: number) => (deletedAt === NOT_DELETED ? null : deletedAt)
 
-/** The whole database, tombstones included, as the JSON text of a backup file. */
 export async function exportJson(): Promise<string> {
   const [activities, entries, completions] = await Promise.all([
     db.activities.toArray(),
@@ -74,8 +55,7 @@ export async function exportJson(): Promise<string> {
       note: entry.note ?? null,
       deletedAt: nullIfAbsent(entry.deletedAt),
     })),
-    // Verbatim, `done: false` rows included. Those rows are the record that a day was
-    // deliberately cleared, so dropping them on export would let a re-import resurrect it.
+    // Verbatim: dropping `done: false` rows would let a re-import resurrect cleared days.
     completions,
   }
 
@@ -92,18 +72,8 @@ const CSV_COLUMNS = [
   'note',
 ] as const
 
-/**
- * Live records as CSV, one row each, for a spreadsheet.
- *
- * Times are local and written `2026-07-31 09:00` rather than as an ISO instant: the owner
- * analyses their own day, and a UTC column silently shifts every late-evening entry into
- * tomorrow. A running entry has no end and no duration — inventing one would put a number in
- * the file that is wrong a second later.
- *
- * ponytail: one table for both measures, so a check-off row leaves the four interval columns
- * blank. A filter on `measure` separates them in one click, where two files would be two
- * buttons, two functions and two things to explain.
- */
+// Times are local: UTC would shift late-evening entries into tomorrow. A running entry has no end or duration.
+// ponytail: one table for both measures, so check-off rows leave the interval columns blank; filter on `measure`.
 export async function exportCsv(): Promise<string> {
   const [activities, entries, completions] = await Promise.all([
     db.activities.toArray(),
@@ -145,23 +115,13 @@ export async function exportCsv(): Promise<string> {
 
 const localTimestamp = (at: number) => toDateTimeInput(at).replace('T', ' ')
 
-/** RFC 4180: quote a field that could otherwise break the row, doubling its own quotes. */
 export function escapeCsv(field: string): string {
   if (!/[",\n\r]/.test(field)) return field
   return `"${field.replaceAll('"', '""')}"`
 }
 
-/**
- * Newer `updatedAt` wins, and a tie breaks on the greater `id` so that every device resolves
- * the same pair the same way without consulting any device-local state.
- *
- * Import is its first caller; sync would be its second.
- *
- * One wrinkle for completions: their ids are *derived* from the activity and the day, so a
- * tied pair has identical ids and the tiebreak degenerates to returning `remote`. That is a
- * no-op in practice — a tie means the same activity, the same day and the same millisecond —
- * and not worth a second rule.
- */
+// Newer `updatedAt` wins; ties break on the greater `id` so every device resolves a pair the same way.
+// Completions have identical ids, so a tie returns `remote`; harmless.
 export function winner<T extends { id: string; updatedAt: number }>(local: T, remote: T): T {
   if (local.updatedAt !== remote.updatedAt) {
     return local.updatedAt > remote.updatedAt ? local : remote
@@ -171,18 +131,8 @@ export function winner<T extends { id: string; updatedAt: number }>(local: T, re
 
 export type ImportResult = { activities: number; entries: number; completions: number }
 
-/**
- * Restore a backup file into the database.
- *
- * The whole file is validated before anything is written, and the write itself is one Dexie
- * transaction, so a malformed file leaves the database exactly as it was. Records that
- * already exist are resolved by `winner`, the same last-write-wins rule sync would use,
- * which is why the file's own `updatedAt` values are preserved rather than restamped.
- *
- * ponytail: the invariant check reads the entries table whole. At one owner's volume (~18k
- * entries/year) that is a few megabytes; if it ever matters, count open entries through the
- * `endedAt` index instead.
- */
+// Validates the whole file before one transaction, so a bad file leaves the database untouched.
+// ponytail: the invariant check reads the entries table whole (a few MB); if slow, count via the `endedAt` index.
 export async function importJson(text: string): Promise<ImportResult> {
   const file = parseTransferFile(text)
 
@@ -193,8 +143,7 @@ export async function importJson(text: string): Promise<ImportResult> {
 
     const corrected = await resolveDuplicateOpenEntries(entries)
 
-    // `corrected` is applied over `entries` rather than beside it: a record can appear in both,
-    // and the closure has to be the version that lands.
+    // `corrected` overrides `entries`: a record can appear in both.
     const toWrite = new Map(entries.map((entry) => [entry.id, entry]))
     for (const entry of corrected) toWrite.set(entry.id, entry)
 
@@ -209,24 +158,10 @@ export async function importJson(text: string): Promise<ImportResult> {
   })
 }
 
-/**
- * Restore a backup as the source of truth, overwriting the database rather than merging into it.
- *
- * `importJson` keeps the newest copy of each record, which is what sync needs — but it means a
- * backup can never bring back a record deleted after it was exported: the delete's tombstone is
- * newer, so it wins the merge and the import is a silent no-op. Restore is for exactly that case.
- * It clears the tables and writes the file with a fresh `updatedAt` on every record, so the backup
- * beats any newer copy — a tombstone included — both here and on the next sync, and the account
- * ends up matching the file.
- *
- * ponytail: a record that lives only in the cloud (never on this device, absent from the file)
- * still returns on the next sync — the whole-database blob merge is a union and this clears only
- * the local copy. Tombstoning every live record the file omits would close that gap; no caller
- * needs it, and completions have no tombstone to give them, so it is left out.
- */
+// Overwrites instead of merging, restamping every record so the backup beats newer tombstones, here and on sync.
+// ponytail: a record only in the cloud still returns on the next sync (union merge). Tombstoning records the file omits would close it.
 export async function restoreJson(text: string): Promise<ImportResult> {
   const file = parseTransferFile(text)
-  // One instant across every record, so the whole restore wins last-write-wins as a unit.
   const now = Date.now()
   const restamp = <T extends { updatedAt: number }>(record: T): T => ({ ...record, updatedAt: now })
 
@@ -239,8 +174,6 @@ export async function restoreJson(text: string): Promise<ImportResult> {
     await db.entries.clear()
     await db.completions.clear()
 
-    // The one-open-entry-per-activity invariant still has to hold, so a backup taken mid-bug is
-    // reconciled the same way an import would reconcile it.
     const corrected = await resolveDuplicateOpenEntries(entries)
     const toWrite = new Map(entries.map((entry) => [entry.id, entry]))
     for (const entry of corrected) toWrite.set(entry.id, entry)
@@ -256,7 +189,6 @@ export async function restoreJson(text: string): Promise<ImportResult> {
   })
 }
 
-/** Each incoming record, or the record already stored if that one is the LWW winner. */
 async function resolve<T extends { id: string; updatedAt: number }>(
   incoming: T[],
   table: { bulkGet(ids: string[]): Promise<(T | undefined)[]> },
@@ -268,28 +200,13 @@ async function resolve<T extends { id: string; updatedAt: number }>(
   })
 }
 
-/**
- * Entries are closed, never reopened, and exactly one may be open per activity. A merge can
- * arrive with two open for one activity — two devices each started the same timer while
- * offline — so this restores the invariant instead of refusing the batch.
- *
- * Refusing was the earlier behaviour, and it is the wrong one for sync: the rejected pair is
- * still there on the next attempt, so a single duplicated timer would wedge syncing forever.
- * The latest start stays open and each earlier one is closed where the next began, which keeps
- * the time they recorded rather than discarding it.
- *
- * Every correction restamps `updatedAt`, which is what makes the fix converge — it has to beat
- * the still-open copy on whichever device has not merged yet.
- *
- * Returns the corrected records to write alongside the incoming ones, because a loser can be a
- * record already stored here rather than one that just arrived.
- */
+// Two devices can start the same timer offline. Resolve rather than refuse (refusing wedges sync forever):
+// the latest start stays open, earlier ones close where the next began. Restamping `updatedAt` makes the fix converge.
+// Returns corrections to write alongside the incoming records, since a loser may already be stored.
 async function resolveDuplicateOpenEntries(incoming: Entry[]): Promise<Entry[]> {
   const stored = await db.entries.where('endedAt').equals(OPEN_ENTRY_END).toArray()
   const openAfterImport = new Map(stored.filter(isLive).map((entry) => [entry.id, entry]))
 
-  // The incoming records are the ones that will be written, so each one replaces — or
-  // removes, when it arrives closed or deleted — whatever was open under its id.
   for (const entry of incoming) {
     if (entry.endedAt === OPEN_ENTRY_END && isLive(entry)) openAfterImport.set(entry.id, entry)
     else openAfterImport.delete(entry.id)
@@ -314,9 +231,7 @@ async function resolveDuplicateOpenEntries(incoming: Entry[]): Promise<Entry[]> 
       corrected.push(
         nextStart > entry.startedAt
           ? { ...entry, endedAt: nextStart, updatedAt: now }
-          // Identical starts leave no interval to close, and an entry may not end when it
-          // begins. Two timers started for one activity in the same millisecond are the same
-          // timer, so the duplicate becomes a tombstone instead.
+          // Identical starts leave no interval to close, so the duplicate is tombstoned.
           : { ...entry, deletedAt: now, updatedAt: now },
       )
     }
@@ -333,27 +248,16 @@ function toStoredEntry({ note, ...entry }: ExportedEntry): Entry {
     ...entry,
     endedAt: entry.endedAt ?? OPEN_ENTRY_END,
     deletedAt: entry.deletedAt ?? NOT_DELETED,
-    // Absent rather than null: `null` is not a valid stored value anywhere in `data/`.
     ...(note === null ? {} : { note }),
   }
 }
 
-/**
- * The id is **recomputed** from the activity and the day rather than taken from the file.
- *
- * That deletes a whole class of malformed input with no validation branch — a mismatched id,
- * or two rows claiming the same activity-day under different ids — and it has to happen
- * before `resolve`, so that last-write-wins compares the pairs that actually collide.
- */
+// The id is recomputed, not trusted, and before `resolve` so LWW compares colliding pairs.
 function toStoredCompletion(completion: ExportedCompletion): Completion {
   return { ...completion, id: completionId(completion.activityId, completion.day) }
 }
 
-/**
- * Validate the file before a single record is written. Every failure throws an `Error` whose
- * `message` is written for the owner, the same trust-boundary contract `saveActivity` and
- * `saveEntry` follow.
- */
+// Error messages are user-facing.
 export function parseTransferFile(text: string): TransferFile {
   let parsed: unknown
   try {
@@ -378,8 +282,6 @@ export function parseTransferFile(text: string): TransferFile {
   if (!Array.isArray(file.activities) || !Array.isArray(file.entries)) {
     throw new Error('That export is missing its activities or entries.')
   }
-  // Tolerated rather than required: an export with no check-offs at all is a valid file, and
-  // a missing array is indistinguishable from an empty one to everything downstream.
   file.completions ??= []
   if (!Array.isArray(file.completions)) {
     throw new Error('That export’s check-offs are not a list.')
@@ -410,8 +312,7 @@ function validateActivity(value: unknown, index: number): void {
   if (!isNonEmptyString(activity.name)) reject('has no name')
   if (!isNonEmptyString(activity.color)) reject('has no color')
   if (!MEASURES.includes(activity.measure as Measure)) reject('has no measure')
-  // Optional, so a file written before the field existed imports unchanged — `displayMode` reads
-  // the measure for such a record. Only a present unknown value is corrupt.
+  // Optional for older files; only a present unknown value is corrupt.
   if (
     activity.display !== undefined &&
     !DISPLAY_MODES.includes(activity.display as DisplayMode)
@@ -465,8 +366,7 @@ function validateCompletion(value: unknown, index: number): void {
   if (!isNonEmptyString(completion.day) || !DAY_PATTERN.test(completion.day as string)) {
     reject('has no day')
   }
-  // Strictly a boolean, never coerced. `done ?? true` or `!!done` would turn a deliberately
-  // cleared day back into a completed one — the easiest bug to introduce in this file.
+  // Never coerce: `done ?? true` or `!!done` would revive a cleared day.
   if (typeof completion.done !== 'boolean') reject('does not say whether it was done')
   if (!Number.isFinite(completion.updatedAt)) reject('has no updatedAt')
 }

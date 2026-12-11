@@ -14,7 +14,6 @@ const HOUR = 60 * 60 * 1000
 /** Local wall-clock time in the suite's pinned zone (America/Los_Angeles). */
 const local = (iso: string) => new Date(iso).getTime()
 
-/** Only the four fields the accounting layer reads are worth spelling out. */
 function entry(activityId: string, startedAt: number, endedAt: number): Entry {
   return {
     id: `${activityId}-${startedAt}`,
@@ -41,7 +40,6 @@ describe('perActivityTotals', () => {
   })
 
   it('counts only the portion of a midnight-crossing interval inside each day', () => {
-    // 23:00 Wednesday → 07:00 Thursday, a single stored record.
     const sleep = entry(
       'sleep',
       local('2026-07-29T23:00:00-07:00'),
@@ -64,8 +62,6 @@ describe('perActivityTotals', () => {
     )
     const thursday = dayWindow(local('2026-07-30T12:00:00-07:00'))
 
-    // The entry starts outside the window entirely: an implementation anchored on
-    // `startedAt` would report nothing at all here.
     expect(sleep.startedAt).toBeLessThan(thursday.start)
     expect(perActivityTotals([sleep], thursday, local('2026-08-01T00:00:00-07:00'))).toEqual(
       new Map([['sleep', 7 * HOUR]]),
@@ -85,7 +81,6 @@ describe('perActivityTotals', () => {
     const open = entry('work', local('2026-07-30T22:00:00-07:00'), OPEN_ENTRY_END)
     const wednesday = dayWindow(open.startedAt)
 
-    // Still running the next afternoon: the day gets its last two hours, no more.
     expect(perActivityTotals([open], wednesday, local('2026-07-31T14:00:00-07:00'))).toEqual(
       new Map([['work', 2 * HOUR]]),
     )
@@ -118,7 +113,6 @@ describe('perActivityTotals', () => {
         ['deep', 2 * HOUR],
       ]),
     )
-    // Five activity-hours over three hours of wall-clock, and both numbers are right.
     expect(trackedWallClock(entries, day, now)).toBe(3 * HOUR)
   })
 })
@@ -138,8 +132,6 @@ describe('trackedWallClock', () => {
   })
 
   it('joins intervals that merely touch into one run', () => {
-    // The opposite of the same-activity storage rule, which leaves these two records
-    // separate: as *coverage* they are one continuous five hours.
     const entries = [entry('a', at('09:00'), at('12:00')), entry('a', at('12:00'), at('14:00'))]
     expect(trackedWallClock(entries, day, now)).toBe(5 * HOUR)
   })
@@ -172,7 +164,6 @@ describe('untracked', () => {
     const entries = [entry('work', today.start, OPEN_ENTRY_END)]
 
     expect(untracked(entries, today, now)).toBe(0)
-    // The clamp is the whole point: the nominal day still has fifteen hours to run.
     expect(today.end - now).toBe(15 * HOUR)
   })
 
@@ -191,7 +182,7 @@ describe('untracked', () => {
 
     expect(day.end - day.start).toBe(23 * HOUR)
     expect(untracked([], day, now)).toBe(23 * HOUR)
-    // 01:00 PST → 04:00 PDT is two hours of wall-clock, the 02:00 hour never happening.
+    // 01:00 PST to 04:00 PDT is two hours; 02:00 never happens.
     const across = entry(
       'work',
       local('2026-03-08T01:00:00-08:00'),
@@ -230,7 +221,6 @@ describe('periodTotals', () => {
     const today = dayWindow(now)
     const totals = periodTotals([entry('work', today.start, OPEN_ENTRY_END)], today, now)
 
-    // The window is untouched, so a caller can still see the period is in progress.
     expect(totals.window).toEqual(today)
     expect(totals.length).toBe(9 * HOUR)
     expect(totals.tracked).toBe(9 * HOUR)

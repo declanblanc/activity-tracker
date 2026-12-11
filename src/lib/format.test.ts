@@ -30,7 +30,6 @@ describe('formatDuration', () => {
   })
 
   it('drops the minute field on a whole hour', () => {
-    // Goals are set at round hours, and "4h 0m a day" is not how anyone says it.
     expect(formatDuration(4 * HOUR)).toBe('4h')
     expect(formatDuration(HOUR)).toBe('1h')
   })
@@ -52,13 +51,11 @@ describe('formatAmount', () => {
   })
 
   it('drops the unit when the number sits beside its own label', () => {
-    // "3 of 5 this week", not "3 days of 5 days this week".
     expect(formatAmount('count', 3, true)).toBe('3')
   })
 })
 
 describe('formatSpan', () => {
-  // Suite TZ is America/Los_Angeles.
   const now = new Date('2026-12-08T15:00:00-08:00').getTime()
   const at = (iso: string) => new Date(iso).getTime()
   // `formatRange` spaces its dash with thin spaces, which is the platform's business.

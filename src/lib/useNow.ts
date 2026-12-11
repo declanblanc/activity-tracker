@@ -1,16 +1,6 @@
 import { useEffect, useState } from 'react'
 
-/**
- * The current epoch ms, re-rendering every `every` ms.
- *
- * Elapsed time is always derived as `now - startedAt`, never accumulated, so nothing
- * here has to catch up after the app is backgrounded — the next tick reads the real
- * clock and is correct. The `visibilitychange` listener only removes the wait for that
- * tick, since browsers throttle timers in hidden tabs.
- *
- * (The purity rule that bans React from `lib/` is about `lib/accounting/`; this hook is
- * shared by several screens and belongs to none of them.)
- */
+/** Elapsed time is derived from the clock, never accumulated; `visibilitychange` skips the wait for a tick hidden tabs throttle. */
 export function useNow(every = 1000): number {
   const [now, setNow] = useState(Date.now)
 

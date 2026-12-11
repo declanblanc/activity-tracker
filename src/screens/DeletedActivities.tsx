@@ -1,11 +1,3 @@
-/**
- * Deleted activities, with a way back for each.
- *
- * A delete only tombstones the row — its entries and check-offs are left intact — so restoring
- * one is a single field flip that brings the whole history back. This is the only place that
- * flip lives; it is reached from Settings rather than the Activities header, because recovering
- * a deleted activity is a rare errand.
- */
 import { useLiveQuery } from 'dexie-react-hooks'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { type CSSProperties } from 'react'
@@ -18,7 +10,6 @@ import { toDateTimeInput } from '../lib/time.ts'
 export default function DeletedActivities() {
   const deleted = useLiveQuery(() => getDeletedActivities(), [])
 
-  // Undefined only until the first read resolves; an empty array is the real "nothing here" state.
   if (!deleted) return null
 
   return (

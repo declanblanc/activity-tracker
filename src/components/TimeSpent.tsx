@@ -27,32 +27,15 @@ const SPANS: { value: Span; label: string }[] = [
   { value: 'year', label: 'Year' },
 ]
 
-/** Where a stretch added to a past day starts by default: the middle of it, not its last hour. */
 const PAST_DAY_DEFAULT_END = 13 * 60 * 60 * 1000
 
-/**
- * How much time went into one activity over a day, a week, a month or a year — and, on the day
- * scale, the stretches that made it up, which is where they get corrected.
- *
- * One span at a time: a dropdown picks the scale, arrows step through history, and the label opens
- * a date picker for a jump. Above a day, the span is cut into the next scale down (a year into
- * months, a month into weeks, a week into days), each a row with a bar, and tapping a row opens it.
- * So any day ever is a few taps away without the list ever holding more than a month of rows.
- *
- * Reads its own entries, one span's worth, rather than slicing the dashboard's year: that year is
- * exactly the bound this replaced. A stretch that crosses midnight is clipped to each day it
- * touches, so a day's total counts only the part of it that fell on that day.
- *
- * Scale, position and any half-typed correction are component state: the sheet unmounts when it
- * closes, which is what puts the view back on today next time.
- */
+/** Scale, position and any half-typed correction are component state: the sheet unmounts on close, which puts the view back on today. */
 export default function TimeSpent({
   activity,
   timedActivities,
   now,
 }: {
   activity: Activity
-  /** Every activity an entry can be moved to, for the entry form's picker. */
   timedActivities: Activity[]
   now: number
 }) {
@@ -77,7 +60,6 @@ export default function TimeSpent({
   }
 
   const addTime = () => {
-    // The hour just gone when looking at today; the middle of the day when looking back at one.
     const end = span === 'day' && !isCurrent ? shown.start + PAST_DAY_DEFAULT_END : now
     setDraft({ ...blankDraft(end), activityId: activity.id })
   }
@@ -114,12 +96,10 @@ export default function TimeSpent({
         total={entries ? formatDuration(total(shown)) : ''}
         at={at}
         onStep={(direction) => open(span, stepSpan(at, span, direction))}
-        // No stepping into a span that has not started: it could only ever read 0m.
         canStepForward={shown.end <= now}
         onPick={(picked) => open(span, picked)}
       />
 
-      {/* Only a new entry belongs up here. An edit belongs under the row it corrects. */}
       {draft && !draft.id && (
         <EntryForm
           className="panel mt-3 p-4"
@@ -153,10 +133,6 @@ export default function TimeSpent({
   )
 }
 
-/**
- * The span's name and total between two arrows. The name is also the date picker, for the jump the
- * arrows would take a hundred taps to make.
- */
 function SpanStepper({
   label,
   total,
@@ -177,8 +153,7 @@ function SpanStepper({
   const openPicker = () => {
     const input = picker.current
     if (!input) return
-    // `showPicker` is the only way to open a date input from a different control. Where it is
-    // missing or refused, focusing the input still lets a keyboard type a date into it.
+    // `showPicker` can be missing or refused; focusing the input still lets a keyboard type a date.
     try {
       input.showPicker()
     } catch {
@@ -204,7 +179,7 @@ function SpanStepper({
           </span>
           <span className="text-xl font-bold text-ink tabular-nums">{total || ' '}</span>
         </button>
-        {/* Under the button rather than hidden, so the native picker opens anchored to it. */}
+        {/* Under the button, not hidden, so the native picker anchors to it. */}
         <input
           ref={picker}
           type="date"
@@ -225,12 +200,6 @@ function SpanStepper({
   )
 }
 
-/**
- * The span cut one scale finer, a row each, with a bar against the biggest row in view.
- *
- * An empty row is still a row, `0m` with an empty track: a quiet week is the thing to see. A row
- * that has not started yet is not, since it could only be empty.
- */
 function Slices({
   span,
   whole,
@@ -270,7 +239,6 @@ function Slices({
               >
                 {formatSlice(slice, finer)}
               </span>
-              {/* The number beside it says the same, so the bar is not announced twice. */}
               <span aria-hidden className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-recess">
                 <span
                   className="block h-full rounded-full"
@@ -295,7 +263,6 @@ function Slices({
   )
 }
 
-/** One day's stretches, newest first, each opening the form that corrects it. */
 function DayEntries({
   day,
   entries,
@@ -327,7 +294,6 @@ function DayEntries({
           entry={entry}
           day={day}
           now={now}
-          // A second tap on the open row closes it again, the way the chevron says it should.
           onEdit={() => onDraft(draft?.id === entry.id ? null : draftFrom(entry))}
           form={
             draft?.id === entry.id ? (
@@ -346,12 +312,6 @@ function DayEntries({
   )
 }
 
-/**
- * One stretch as a row: when it ran, how much of it fell on this day, and its note.
- *
- * The duration is the day's share, so the rows add up to the total above them. A stretch that ran
- * over midnight says so by putting a weekday on the end that lies outside the day.
- */
 function EntryRow({
   entry,
   day,
@@ -363,7 +323,6 @@ function EntryRow({
   day: TimeWindow
   now: number
   onEdit: () => void
-  /** This row's edit form, when it is the row being edited. */
   form?: ReactNode
 }) {
   const running = isOpen(entry)
@@ -373,8 +332,6 @@ function EntryRow({
 
   return (
     <li className="flex flex-col gap-1.5">
-      {/* Nearly the whole row is the tap target: on a phone a row of small action buttons is
-          harder to hit than the row itself, and editing is what almost every row does. */}
       <button
         type="button"
         onClick={onEdit}
@@ -408,7 +365,6 @@ function EntryRow({
   )
 }
 
-/** A time of day, with its weekday when it falls outside the day being shown. */
 function wallClock(at: number, day: TimeWindow): string {
   if (at >= day.start && at <= day.end) return formatTime(at)
   return `${new Date(at).toLocaleDateString([], { weekday: 'short' })} ${formatTime(at)}`

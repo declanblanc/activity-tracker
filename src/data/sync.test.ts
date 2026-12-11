@@ -1,8 +1,3 @@
-// Sync is the only module that talks to the network, and its failure modes are quiet ones: a
-// merge that silently drops a record, a `done: false` tombstone resurrected into a completed
-// day, or a watermark advanced past changes a failed sync never sent. `fetch` is stubbed with a
-// server that implements the same one-blob contract as `worker/index.ts`, and the database is a
-// real (in-memory) IndexedDB.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from './db.ts'
@@ -59,11 +54,6 @@ function completion(fields: Partial<Completion> = {}): Completion {
 const clearDatabase = () =>
   Promise.all([db.activities.clear(), db.entries.clear(), db.completions.clear()])
 
-/**
- * A remote blob in the real export format, built by seeding the database, exporting it and
- * wiping it again — so the wire format under test is the one the app actually produces rather
- * than a hand-written fixture that can drift from it.
- */
 async function remoteBlob(seed: () => Promise<unknown>): Promise<string> {
   await seed()
   const json = await exportJson()
@@ -73,15 +63,7 @@ async function remoteBlob(seed: () => Promise<unknown>): Promise<string> {
 
 type FakeServer = { json: string | null; updatedAt: number; downloads: number; uploads: number }
 
-/**
- * The contract `worker/index.ts` implements: `GET` returns the blob unless `If-None-Match` already
- * names its version, and `PUT` replaces it only while `If-Match` still does.
- *
- * The counters are how a test asserts that an idle sync moved nothing — the whole point of the
- * conditional headers — rather than only that it did no harm. `onUpload` runs just before a write
- * is evaluated, which is where a test puts another device's write to open the race `If-Match` exists
- * to close.
- */
+/** Fake of the worker's one-blob contract; `onUpload` runs just before a write is evaluated, to open the If-Match race. */
 function stubServer(initial: string | null = null, onUpload?: (server: FakeServer) => void): FakeServer {
   const server: FakeServer = {
     json: initial,
@@ -111,7 +93,6 @@ function stubServer(initial: string | null = null, onUpload?: (server: FakeServe
       }
       server.uploads += 1
       server.json = init.body as string
-      // A distinct version per write, so a stale caller is one the fake can actually recognise.
       writes += 1
       server.updatedAt = T0 + HOUR * writes
       return Promise.resolve(jsonResponse({ updatedAt: server.updatedAt }))
@@ -121,7 +102,6 @@ function stubServer(initial: string | null = null, onUpload?: (server: FakeServe
   return server
 }
 
-/** Refuses everything, the way the Worker answers a token it does not recognise. */
 function stubUnauthorizedServer(): void {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('unauthorized', { status: 401 }))))
 }
@@ -129,7 +109,6 @@ function stubUnauthorizedServer(): void {
 const jsonResponse = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 
-/** `prefs.ts` is the app's only `localStorage` caller, and the node environment has none. */
 function stubLocalStorage(): void {
   const store = new Map<string, string>()
   vi.stubGlobal('localStorage', {
@@ -205,12 +184,9 @@ describe('syncNow', () => {
     await syncNow()
 
     expect((await db.activities.get('activity-1'))?.name).toBe('Local')
-    // The upload has to carry the merge, not just this device's own changes.
     expect(server.json).toContain('Local')
   })
 
-  // `done: false` is a real stored value — the record that a day was deliberately cleared —
-  // and the easiest thing in the app to accidentally coerce back into a completed day.
   it('keeps a cleared day cleared when it arrives as the newer edit', async () => {
     const blob = await remoteBlob(() =>
       db.completions.add(completion({ done: false, updatedAt: T0 + HOUR })),
@@ -224,8 +200,6 @@ describe('syncNow', () => {
     expect(row?.done).toBe(false)
   })
 
-  // Two devices each started the same timer offline. Refusing the merge would wedge sync
-  // permanently, because the same pair arrives on every later attempt.
   it('resolves two open timers for one activity instead of failing', async () => {
     const blob = await remoteBlob(() =>
       db.entries.add(entry({ id: 'remote-open', startedAt: T0 + HOUR, endedAt: OPEN_ENTRY_END })),
@@ -239,9 +213,6 @@ describe('syncNow', () => {
     expect((await db.entries.get('remote-open'))?.endedAt).toBe(OPEN_ENTRY_END)
   })
 
-  // The whole reason syncing every few seconds is affordable: once both sides agree, a sync
-  // transfers no database in either direction. Without this the poll would download and re-upload
-  // the entire account every few seconds.
   it('moves nothing once both sides agree', async () => {
     await db.activities.add(activity())
     const server = stubServer(null)
@@ -268,17 +239,12 @@ describe('syncNow', () => {
     expect(server.uploads).toBe(2)
   })
 
-  // The race the old unconditional upload lost silently: both devices merge the same blob, and the
-  // second one to write used to drop whatever the first had just added. `If-Match` refuses that
-  // write, and the retry merges the winner in first.
   it('merges again rather than overwriting a blob another device wrote first', async () => {
     const theirs = await remoteBlob(() =>
       db.entries.add(entry({ id: 'theirs', updatedAt: T0 + HOUR })),
     )
     await db.entries.add(entry({ id: 'mine', updatedAt: T0 + HOUR }))
 
-    // The other device lands its write once, in the window between this device's download and its
-    // upload — so the first upload is refused and the retry is what has to get it right.
     let raced = false
     const server = stubServer(null, (state) => {
       if (raced) return
@@ -289,7 +255,6 @@ describe('syncNow', () => {
 
     await syncNow()
 
-    // Neither entry was lost: the refused upload was rebuilt on top of theirs.
     expect(server.json).toContain('theirs')
     expect(server.json).toContain('mine')
     expect(await db.entries.count()).toBe(2)
@@ -302,7 +267,6 @@ describe('syncNow', () => {
     await expect(syncNow()).rejects.toThrow(/refused/)
 
     expect((await db.activities.get('activity-1'))?.name).toBe('Local')
-    // Never advanced on failure, so the next attempt covers the same ground.
     expect(getPref('lastSyncAt')).toBe(0)
   })
 })

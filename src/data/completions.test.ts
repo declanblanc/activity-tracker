@@ -17,8 +17,6 @@ describe('setCompletion', () => {
   })
 
   it('leaves a `done: false` row behind rather than deleting the row', async () => {
-    // The row is the record that a decision was made; only `done` says which way. Deleting
-    // it would make "I cleared this day" indistinguishable from "I never touched it".
     await setCompletion('a', '2026-08-03', true)
     await setCompletion('a', '2026-08-03', false)
 
@@ -28,8 +26,6 @@ describe('setCompletion', () => {
   })
 
   it('reads `false` back out of IndexedDB as `false`', async () => {
-    // `done` is deliberately not indexed: a boolean is not a valid IndexedDB key, and a
-    // record with one silently vanishes from that index.
     await setCompletion('a', '2026-08-03', false)
     const [row] = await getCompletions()
     expect(row.done).toBe(false)

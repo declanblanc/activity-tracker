@@ -1,7 +1,3 @@
-// Runs against a real (in-memory) IndexedDB rather than a mock, because the two
-// things worth checking here — that the `sortOrder` index actually orders reads, and
-// that archiving reaches across into the entries table — are exactly what a fake
-// would paper over.
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
@@ -59,7 +55,6 @@ describe('saveActivity', () => {
   })
 
   it('rejects a count target of more days than the period holds', async () => {
-    // "Nine days a week" can never be met, so it is not a goal.
     await expect(
       saveActivity({
         name: 'Stretching',
@@ -95,7 +90,6 @@ describe('saveActivity', () => {
   })
 
   it('accepts a duration target far above any count ceiling', async () => {
-    // 40 hours a week is 144e6 ms — nonsense as a day count, ordinary as a duration.
     const saved = await saveActivity({
       name: 'Work',
       color: '#38bdf8',
@@ -107,8 +101,6 @@ describe('saveActivity', () => {
   })
 
   it('lets the goal measure of an existing activity change', async () => {
-    // It shapes no stored record any more — every activity can hold both check-offs and
-    // intervals — so the goal axis is just a scoring choice and may move.
     const activity = await saveActivity({
       name: 'Stretching',
       color: '#38bdf8',
@@ -121,7 +113,6 @@ describe('saveActivity', () => {
   })
 
   it('allows a goal on the axis the card does not draw', async () => {
-    // Display and goal are decoupled: a timer card can still be scored on the check-off.
     const saved = await saveActivity({
       name: 'Reading',
       color: '#38bdf8',
@@ -162,12 +153,10 @@ describe('saveActivity', () => {
       measure: 'count',
     })
 
-    // Nine days a week can never be met and is rejected against the count ceiling.
     await expect(
       saveActivity({ ...activity, targetAmount: 9, targetPeriod: 'week' }),
     ).rejects.toThrow(/never be met/)
 
-    // The same nine as hours a week is a fine goal once the measure is time.
     const timed = await saveActivity({
       ...activity,
       measure: 'duration',
@@ -255,7 +244,6 @@ describe('getDeletedActivities and restoreActivity', () => {
 
     expect(deleted.map((a) => a.name)).toEqual(['Exercise', 'Deep Work'])
     expect(deleted).toHaveLength(2)
-    // The live one is nowhere in the list.
     expect(deleted.some((a) => a.id === live.id)).toBe(false)
   })
 
@@ -269,7 +257,6 @@ describe('getDeletedActivities and restoreActivity', () => {
     const restored = await db.activities.get(activity.id)
     expect(restored?.deletedAt).toBe(NOT_DELETED)
     expect(restored?.updatedAt).toBeGreaterThanOrEqual(deletedAt)
-    // Back on the dashboard, and no longer in the deleted list.
     expect((await getActivities()).map((a) => a.name)).toEqual(['Sleeping'])
     expect(await getDeletedActivities()).toEqual([])
   })
