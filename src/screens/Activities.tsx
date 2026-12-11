@@ -357,7 +357,7 @@ export default function Activities() {
                 total={stats.total}
                 startedAt={startedAt}
                 todayTotal={dayTotals.get(openActivity.id) ?? 0}
-                timedActivities={visible}
+                entryActivities={visible}
                 now={now}
                 onDayActivate={(dayKey) => toggleDay(openActivity, stats, dayKey)}
                 onStart={() => void startActivity(openActivity.id)}

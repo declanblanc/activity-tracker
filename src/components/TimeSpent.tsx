@@ -8,6 +8,7 @@ import { formatDuration, formatSlice, formatSpan, formatTime } from '../lib/form
 import {
   dateKey,
   FINER,
+  HOUR,
   parseKey,
   slicesOf,
   spanWindow,
@@ -27,16 +28,16 @@ const SPANS: { value: Span; label: string }[] = [
   { value: 'year', label: 'Year' },
 ]
 
-const PAST_DAY_DEFAULT_END = 13 * 60 * 60 * 1000
+const PAST_DAY_DEFAULT_END = 13 * HOUR
 
 /** Scale, position and any half-typed correction are component state: the sheet unmounts on close, which puts the view back on today. */
 export default function TimeSpent({
   activity,
-  timedActivities,
+  entryActivities,
   now,
 }: {
   activity: Activity
-  timedActivities: Activity[]
+  entryActivities: Activity[]
   now: number
 }) {
   const [span, setSpan] = useState<Span>('day')
@@ -53,7 +54,7 @@ export default function TimeSpent({
     entries ? (perActivityTotals(entries, part, now).get(activity.id) ?? 0) : 0
   const isCurrent = shown.start <= now && now < shown.end
 
-  const open = (next: Span, nextAt: number) => {
+  const goTo = (next: Span, nextAt: number) => {
     setSpan(next)
     setAt(nextAt)
     setDraft(null)
@@ -74,7 +75,7 @@ export default function TimeSpent({
         <select
           id={`span-${activity.id}`}
           value={span}
-          onChange={(event) => open(event.target.value as Span, at)}
+          onChange={(event) => goTo(event.target.value as Span, at)}
           className="focus-ring min-h-9 rounded-lg bg-raised px-2 text-xs text-ink"
         >
           {SPANS.map(({ value, label }) => (
@@ -95,16 +96,16 @@ export default function TimeSpent({
         label={formatSpan(shown, span, now)}
         total={entries ? formatDuration(total(shown)) : ''}
         at={at}
-        onStep={(direction) => open(span, stepSpan(at, span, direction))}
+        onStep={(direction) => goTo(span, stepSpan(at, span, direction))}
         canStepForward={shown.end <= now}
-        onPick={(picked) => open(span, picked)}
+        onPick={(picked) => goTo(span, picked)}
       />
 
       {draft && !draft.id && (
         <EntryForm
           className="panel mt-3 p-4"
           draft={draft}
-          activities={timedActivities}
+          activities={entryActivities}
           onChange={setDraft}
           onClose={() => setDraft(null)}
         />
@@ -117,7 +118,7 @@ export default function TimeSpent({
             entries={entries}
             now={now}
             draft={draft}
-            timedActivities={timedActivities}
+            entryActivities={entryActivities}
             onDraft={setDraft}
           />
         ) : (
@@ -126,7 +127,7 @@ export default function TimeSpent({
             whole={shown}
             now={now}
             total={total}
-            onOpen={(slice) => open(FINER[span] ?? 'day', slice.start)}
+            onOpen={(slice) => goTo(FINER[span] ?? 'day', slice.start)}
           />
         ))}
     </section>
@@ -268,14 +269,14 @@ function DayEntries({
   entries,
   now,
   draft,
-  timedActivities,
+  entryActivities,
   onDraft,
 }: {
   day: TimeWindow
   entries: Entry[]
   now: number
   draft: Draft | null
-  timedActivities: Activity[]
+  entryActivities: Activity[]
   onDraft: (draft: Draft | null) => void
 }) {
   if (entries.length === 0 && !draft) {
@@ -300,7 +301,7 @@ function DayEntries({
               <EntryForm
                 className="panel p-4"
                 draft={draft}
-                activities={timedActivities}
+                activities={entryActivities}
                 onChange={onDraft}
                 onClose={() => onDraft(null)}
               />

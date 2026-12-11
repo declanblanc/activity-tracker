@@ -26,28 +26,26 @@ export default function Button({
   )
 }
 
-/** The size class is the whole height, so this omits `BASE`'s `min-h-11`; `compact` drops below 44px on purpose. */
+/** The size class is the whole height, so this omits `BASE`'s `min-h-11`; a caller's smaller `size-*` drops below 44px on purpose. */
 const ICON_BASE =
   'focus-ring inline-flex items-center justify-center rounded-lg transition-colors disabled:opacity-40'
 
 export function IconButton({
   label,
   variant = 'ghost',
-  compact = false,
   className = '',
   children,
   ...rest
 }: Omit<ComponentProps<'button'>, 'aria-label'> & {
   label: string
   variant?: Variant
-  compact?: boolean
   children: ReactNode
 }) {
   return (
     <button
       type="button"
       aria-label={label}
-      className={`${ICON_BASE} ${compact ? 'size-9' : 'size-11'} shrink-0 ${VARIANTS[variant]} ${className}`}
+      className={`${ICON_BASE} size-11 shrink-0 ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {children}

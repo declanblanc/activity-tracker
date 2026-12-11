@@ -8,12 +8,14 @@ import {
 } from 'react'
 import type { Activity, DateKey } from '../data/types.ts'
 import { targetAt } from '../lib/accounting/goals.ts'
+import { isChecked } from '../lib/days.ts'
 import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
-import { formatKey, shiftKey } from '../lib/time.ts'
-import { HeatGrid } from './HeatGrid.tsx'
+import { shiftKey } from '../lib/time.ts'
+import { activityVars } from './activityVars.ts'
+import { DaySquare, HeatGrid } from './HeatGrid.tsx'
 import { TimerReadout } from './TimerReading.tsx'
 
-export const CARD_MAX_WEEKS = 26
+const CARD_MAX_WEEKS = 26
 
 function useFittingWeeks(max: number) {
   const [weeks, setWeeks] = useState(max)
@@ -39,6 +41,8 @@ function useFittingWeeks(max: number) {
 
 const COMPACT_DAYS = 7
 
+const STRIP_SQUARE: CSSProperties = { width: SQUARE, height: SQUARE }
+
 function WeekStrip({
   color,
   amounts,
@@ -55,34 +59,17 @@ function WeekStrip({
   )
 
   return (
-    <div
-      className="mt-2 flex"
-      style={{ '--activity': color, gap: `${GAP}px` } as CSSProperties}
-    >
-      {days.map((day) => {
-        const done = (amounts.get(day) ?? 0) > 0
-        const shared = {
-          className: 'heat-square',
-          style: { width: SQUARE, height: SQUARE } as CSSProperties,
-          'data-credit': done ? 'full' : 'none',
-          'data-today': day === today,
-          title: formatKey(day),
-        }
-        const label = `${formatKey(day)} — ${done ? 'completed' : 'not completed'}`
-
-        if (!onToggleDay) return <div key={day} {...shared} aria-label={label} />
-
-        return (
-          <button
-            key={day}
-            type="button"
-            {...shared}
-            aria-label={label}
-            aria-pressed={done}
-            onClick={() => onToggleDay(day)}
-          />
-        )
-      })}
+    <div className="mt-2 flex" style={{ ...activityVars(color), gap: `${GAP}px` }}>
+      {days.map((day) => (
+        <DaySquare
+          key={day}
+          day={day}
+          today={today}
+          done={isChecked(amounts, day)}
+          style={STRIP_SQUARE}
+          onActivate={onToggleDay}
+        />
+      ))}
     </div>
   )
 }
@@ -94,6 +81,12 @@ type Shared = {
 
 const roundAction = (compact: boolean) =>
   `focus-ring ${compact ? 'size-9' : 'size-11'} shrink-0 rounded-full transition-transform duration-100 active:scale-90`
+
+const toggleStyle = (color: string, on: boolean): CSSProperties => ({
+  backgroundColor: on ? color : 'transparent',
+  boxShadow: on ? 'none' : `inset 0 0 0 2px ${color}`,
+  color: on ? 'var(--color-slate-950)' : color,
+})
 
 function CardShell({
   activity,
@@ -112,7 +105,7 @@ function CardShell({
     // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
     <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
       <div
-        style={{ '--activity': activity.color } as CSSProperties}
+        style={activityVars(activity.color)}
         className={`flex h-full flex-col rounded-2xl ${compact ? 'p-2.5' : 'p-4'} ${running ? 'activity-tint activity-rail' : ''}`}
       >
         <div className="flex items-center gap-3">
@@ -173,7 +166,7 @@ export function CountCard({
   onStop: () => void
 }) {
   const { activity } = shared
-  const doneToday = (amounts.get(today) ?? 0) > 0
+  const doneToday = isChecked(amounts, today)
   const [strip, weeks] = useFittingWeeks(CARD_MAX_WEEKS)
   const round = roundAction(compact)
 
@@ -203,11 +196,7 @@ export function CountCard({
               doneToday ? `Un-log ${activity.name} for today` : `Log ${activity.name} for today`
             }
             className={`${round} grid place-items-center text-lg font-semibold`}
-            style={{
-              backgroundColor: doneToday ? activity.color : 'transparent',
-              boxShadow: doneToday ? 'none' : `inset 0 0 0 2px ${activity.color}`,
-              color: doneToday ? 'var(--color-slate-950)' : activity.color,
-            }}
+            style={toggleStyle(activity.color, doneToday)}
           >
             {doneToday ? '✓' : '+'}
           </button>
@@ -269,11 +258,7 @@ export function DurationCard({
           aria-pressed={running}
           aria-label={`${running ? 'Stop' : 'Start'} ${activity.name}`}
           className={`${roundAction(compact)} grid place-items-center`}
-          style={{
-            backgroundColor: running ? activity.color : 'transparent',
-            boxShadow: running ? 'none' : `inset 0 0 0 2px ${activity.color}`,
-            color: running ? 'var(--color-slate-950)' : activity.color,
-          }}
+          style={toggleStyle(activity.color, running)}
         >
           {running ? (
             <Square className="size-4 fill-current" />

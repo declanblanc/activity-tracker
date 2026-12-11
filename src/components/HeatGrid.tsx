@@ -3,6 +3,7 @@ import type { DateKey } from '../data/types.ts'
 import { isChecked } from '../lib/days.ts'
 import { columnTotals, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
 import { formatKey } from '../lib/time.ts'
+import { activityVars } from './activityVars.ts'
 
 type DayCredit = 'none' | 'partial' | 'full'
 
@@ -41,50 +42,68 @@ export function HeatGrid({ color, amounts, today, weeks, weeklyTarget, onDayActi
     return () => observer.disconnect()
   }, [weeks])
 
-  const gridStyle = {
+  const gridStyle: CSSProperties = {
     display: 'grid',
     gridAutoFlow: 'column',
     gridTemplateRows: `repeat(7, ${SQUARE}px)`,
     gridAutoColumns: `${SQUARE}px`,
     gap: `${GAP}px`,
-    '--activity': color,
-  } as CSSProperties
+    ...activityVars(color),
+  }
 
   return (
     <div ref={scroller} className="overflow-x-auto overscroll-x-contain py-0.5">
       <div style={gridStyle}>
-        {cells.map((day, index) => {
-          if (day === null) {
-            return <div key={`empty-${index}`} aria-hidden="true" />
-          }
-
-          const done = isChecked(amounts, day)
-          const weekMet = metWeeks[Math.floor(index / 7)] ?? false
-          // `partial`: the week hit its goal but this day was not logged, so a plain miss would misreport it.
-          const credit: DayCredit = done ? 'full' : weekMet ? 'partial' : 'none'
-          const shared = {
-            className: 'heat-square',
-            'data-credit': credit,
-            'data-today': day === today,
-            title: formatKey(day),
-          }
-          const label = squareLabel(day, done, weekMet)
-
-          if (!onDayActivate) return <div key={day} {...shared} aria-label={label} />
-
-          return (
-            <button
+        {cells.map((day, index) =>
+          day === null ? (
+            <div key={`empty-${index}`} aria-hidden="true" />
+          ) : (
+            <DaySquare
               key={day}
-              type="button"
-              {...shared}
-              aria-label={label}
-              aria-pressed={done}
-              onClick={() => onDayActivate(day)}
+              day={day}
+              today={today}
+              done={isChecked(amounts, day)}
+              weekMet={metWeeks[Math.floor(index / 7)] ?? false}
+              onActivate={onDayActivate}
             />
-          )
-        })}
+          ),
+        )}
       </div>
     </div>
+  )
+}
+
+/** A `<button>` when `onActivate` is given, else a plain `<div>`. */
+export function DaySquare({
+  day,
+  today,
+  done,
+  weekMet = false,
+  style,
+  onActivate,
+}: {
+  day: DateKey
+  today: DateKey
+  done: boolean
+  weekMet?: boolean
+  style?: CSSProperties
+  onActivate?: (day: DateKey) => void
+}) {
+  // `partial`: the week hit its goal but this day was not logged, so a plain miss would misreport it.
+  const credit: DayCredit = done ? 'full' : weekMet ? 'partial' : 'none'
+  const shared = {
+    className: 'heat-square',
+    style,
+    'data-credit': credit,
+    'data-today': day === today,
+    title: formatKey(day),
+    'aria-label': squareLabel(day, done, weekMet),
+  }
+
+  if (!onActivate) return <div {...shared} />
+
+  return (
+    <button type="button" {...shared} aria-pressed={done} onClick={() => onActivate(day)} />
   )
 }
 

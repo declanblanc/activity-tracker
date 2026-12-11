@@ -1,10 +1,12 @@
 import { ChevronLeft, ChevronRight, Play, Square, X } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import type { Activity, DateKey } from '../data/types.ts'
 import { targetAt } from '../lib/accounting/goals.ts'
 import { formatAmount } from '../lib/format.ts'
+import { HOUR, MINUTE } from '../lib/time.ts'
+import { activityVars } from './activityVars.ts'
 import { HeatGrid } from './HeatGrid.tsx'
-import { TimerReading } from './TimerReading.tsx'
+import { TimerSummary } from './TimerReading.tsx'
 import TimeSpent from './TimeSpent.tsx'
 import Button, { IconButton } from './ui/Button.tsx'
 import Meter from './ui/Meter.tsx'
@@ -15,7 +17,7 @@ const SHEET_WEEKS = 53
 export default function ActivitySheet({
   activity,
   amounts,
-  timedActivities,
+  entryActivities,
   today,
   now,
   thisPeriod,
@@ -36,7 +38,7 @@ export default function ActivitySheet({
 }: {
   activity: Activity
   amounts: Map<DateKey, number>
-  timedActivities: Activity[]
+  entryActivities: Activity[]
   today: DateKey
   now: number
   thisPeriod: number
@@ -59,14 +61,25 @@ export default function ActivitySheet({
   const [dayNote, setDayNote] = useState<string>()
   const activateDay = (day: DateKey) => setDayNote(onDayActivate(day))
 
-  const weeklyTarget = targetAt(activity, 'week')
+  const running = startedAt !== undefined
   const streakUnit = activity.targetPeriod === 'week' ? 'weeks' : 'days'
+  const counted = activity.measure === 'count'
+
+  const history = (
+    <HistoryGrid
+      activity={activity}
+      amounts={amounts}
+      today={today}
+      weeklyTarget={counted ? (targetAt(activity, 'week') ?? undefined) : undefined}
+      heading={counted ? 'Past year' : 'Checked off'}
+      note={dayNote}
+      onDayActivate={activateDay}
+    />
+  )
+  const timeSpent = <TimeSpent activity={activity} entryActivities={entryActivities} now={now} />
 
   return (
-    <div
-      style={{ '--activity': activity.color } as CSSProperties}
-      className="flex min-h-full flex-col bg-surface p-5"
-    >
+    <div style={activityVars(activity.color)} className="flex min-h-full flex-col bg-surface p-5">
       <div className="flex items-start gap-3">
         <span
           aria-hidden
@@ -91,15 +104,15 @@ export default function ActivitySheet({
       {!activity.archived && (
         <div className="mt-4 flex items-center gap-2">
           <IconButton
-            label={`${startedAt !== undefined ? 'Stop' : 'Start'} ${activity.name}`}
+            label={`${running ? 'Stop' : 'Start'} ${activity.name}`}
             variant="quiet"
-            aria-pressed={startedAt !== undefined}
-            onClick={startedAt !== undefined ? onStop : onStart}
+            aria-pressed={running}
+            onClick={running ? onStop : onStart}
           >
-            {startedAt !== undefined ? <Square className="size-4" /> : <Play className="size-5" />}
+            {running ? <Square className="size-4" /> : <Play className="size-5" />}
           </IconButton>
           <p className="min-w-0 flex-1 truncate text-sm tabular-nums text-ink-soft">
-            <TimerReading startedAt={startedAt} todayTotal={todayTotal} />
+            <TimerSummary startedAt={startedAt} todayTotal={todayTotal} />
           </p>
         </div>
       )}
@@ -110,30 +123,15 @@ export default function ActivitySheet({
         <TotalStat activity={activity} total={total} />
       </dl>
 
-      {activity.measure === 'count' ? (
+      {counted ? (
         <>
-          <HistoryGrid
-            activity={activity}
-            amounts={amounts}
-            today={today}
-            weeklyTarget={weeklyTarget ?? undefined}
-            heading="Past year"
-            note={dayNote}
-            onDayActivate={activateDay}
-          />
-          <TimeSpent activity={activity} timedActivities={timedActivities} now={now} />
+          {history}
+          {timeSpent}
         </>
       ) : (
         <>
-          <TimeSpent activity={activity} timedActivities={timedActivities} now={now} />
-          <HistoryGrid
-            activity={activity}
-            amounts={amounts}
-            today={today}
-            heading="Checked off"
-            note={dayNote}
-            onDayActivate={activateDay}
-          />
+          {timeSpent}
+          {history}
         </>
       )}
 
@@ -172,8 +170,6 @@ export default function ActivitySheet({
   )
 }
 
-const HOUR = 60 * 60 * 1000
-
 // Whole units only: "544h 41m" does not fit a third of a 375px sheet.
 function TotalStat({ activity, total }: { activity: Activity; total: number }) {
   if (activity.measure === 'count') {
@@ -182,7 +178,7 @@ function TotalStat({ activity, total }: { activity: Activity; total: number }) {
   return total >= HOUR ? (
     <Stat label="Total" value={Math.round(total / HOUR)} unit="hours" />
   ) : (
-    <Stat label="Total" value={Math.round(total / (HOUR / 60))} unit="min" />
+    <Stat label="Total" value={Math.round(total / MINUTE)} unit="min" />
   )
 }
 
@@ -234,15 +230,15 @@ function GoalLine({ activity, thisPeriod }: { activity: Activity; thisPeriod: nu
   }
 
   const goal = formatAmount(activity.measure, target)
-  const so_far = formatAmount(activity.measure, thisPeriod)
-  const per = activity.targetPeriod === 'day' ? 'a day' : `a ${activity.targetPeriod}`
+  const soFar = formatAmount(activity.measure, thisPeriod)
+  const per = `a ${activity.targetPeriod}`
   const left = target - thisPeriod
 
   return (
     <div className="mt-4">
       <p className="text-sm text-ink-muted">
         Goal: {goal} {per}
-        {activity.targetPeriod !== 'day' && ` — ${so_far} so far this ${activity.targetPeriod}`}.
+        {activity.targetPeriod !== 'day' && ` — ${soFar} so far this ${activity.targetPeriod}`}.
         {left > 0 && ` ${formatAmount(activity.measure, left)} to go!`}
       </p>
       {activity.measure === 'duration' && (

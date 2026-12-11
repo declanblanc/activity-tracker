@@ -1,6 +1,6 @@
 /** Separate from `EntryForm` so the form file exports only a component, which keeps fast refresh working. */
-import { isOpen, type Entry } from '../data/types.ts'
-import { fromDateTimeInput, toDateTimeInput } from '../lib/time.ts'
+import { isOpen, type Entry, type EntryInput } from '../data/types.ts'
+import { fromDateTimeInput, HOUR, toDateTimeInput } from '../lib/time.ts'
 
 export type Draft = {
   id?: string
@@ -13,7 +13,7 @@ export type Draft = {
 
 export const blankDraft = (now: number): Draft => ({
   activityId: '',
-  start: toDateTimeInput(now - 60 * 60 * 1000),
+  start: toDateTimeInput(now - HOUR),
   end: toDateTimeInput(now),
   note: '',
   wasOpen: false,
@@ -28,7 +28,7 @@ export const draftFrom = (entry: Entry): Draft => ({
   wasOpen: isOpen(entry),
 })
 
-export function toInput(draft: Draft) {
+export function toInput(draft: Draft): EntryInput {
   return {
     id: draft.id,
     activityId: draft.activityId,

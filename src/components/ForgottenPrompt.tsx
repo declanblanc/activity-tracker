@@ -6,11 +6,11 @@ import { getOpenEntries, stopActivity } from '../data/entries.ts'
 import { getPref, setPref } from '../data/prefs.ts'
 import type { Entry } from '../data/types.ts'
 import { formatDuration } from '../lib/format.ts'
-import { fromDateTimeInput, toDateTimeInput } from '../lib/time.ts'
+import { fromDateTimeInput, HOUR, toDateTimeInput } from '../lib/time.ts'
 
-const FORGOTTEN_AFTER = 14 * 60 * 60 * 1000
+const FORGOTTEN_AFTER = 14 * HOUR
 
-const SNOOZE_FOR = 6 * 60 * 60 * 1000
+const SNOOZE_FOR = 6 * HOUR
 
 /** Measured against when the app opened, not a live clock: a prompt appearing mid-session would interrupt tracking. */
 export default function ForgottenPrompt() {
