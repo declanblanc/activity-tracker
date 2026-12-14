@@ -34,6 +34,11 @@ export function HeatGrid({
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
   const since = useMemo(() => trackedSince(createdAt, amounts), [createdAt, amounts])
+  // Columns holding any pre-tracking day, which is the span an untracked square's `--age` runs across.
+  const untrackedColumns = useMemo(
+    () => Math.ceil(cells.filter((day) => day !== null && day < since).length / 7),
+    [cells, since],
+  )
 
   // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores.
   const metWeeks = useMemo(() => {
@@ -79,6 +84,11 @@ export function HeatGrid({
               today={today}
               done={isChecked(amounts, day)}
               untracked={day < since}
+              style={
+                day < since
+                  ? ({ '--age': 1 - Math.floor(index / 7) / untrackedColumns } as CSSProperties)
+                  : undefined
+              }
               weekMet={metWeeks[Math.floor(index / 7)] ?? false}
               onActivate={onDayActivate}
             />
