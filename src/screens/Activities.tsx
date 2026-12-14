@@ -31,7 +31,7 @@ import { displayMode, type Activity, type DateKey } from '../data/types.ts'
 import { HISTORY_WEEKS, summariseActivity, type ActivityStats } from '../lib/activityStats.ts'
 import { perActivityTotals } from '../lib/accounting/totals.ts'
 import { isChecked } from '../lib/days.ts'
-import { formatCardStat, formatDuration } from '../lib/format.ts'
+import { formatDuration } from '../lib/format.ts'
 import { nextColor } from '../lib/palette.ts'
 import { dayWindow, formatKey, trailingWindows } from '../lib/time.ts'
 import { useNow } from '../lib/useNow.ts'
@@ -178,11 +178,7 @@ export default function Activities() {
   const renderCard = (activity: Activity): ReactNode => {
     const stats = summarise(activity)
     const startedAt = startedAtByActivity.get(activity.id)
-    const shared = {
-      activity,
-      stat: formatCardStat(activity, stats.thisPeriod, stats.streak),
-      onOpen: () => setOpenId(activity.id),
-    }
+    const shared = { activity, onOpen: () => setOpenId(activity.id) }
 
     return displayMode(activity) === 'habit' ? (
       <CountCard

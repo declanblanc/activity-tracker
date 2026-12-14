@@ -1,5 +1,4 @@
-import type { Activity, Measure } from '../data/types.ts'
-import { targetAt } from './accounting/goals.ts'
+import type { Measure } from '../data/types.ts'
 import { dayWindow, MINUTE, type Span, type TimeWindow } from './time.ts'
 
 export function formatElapsed(ms: number): string {
@@ -23,20 +22,6 @@ export function formatAmount(measure: Measure, amount: number, bare = false): st
   const days = Math.max(0, Math.round(amount))
   if (bare) return String(days)
   return days === 1 ? '1 day' : `${days} days`
-}
-
-/** A card's one-line stat: progress on a weekly or monthly goal, else the current streak, else nothing. */
-export function formatCardStat(
-  activity: Activity,
-  thisPeriod: number,
-  streak: number,
-): string | undefined {
-  const period = activity.targetPeriod ?? 'day'
-  const target = period === 'day' ? null : targetAt(activity, period)
-  if (target) {
-    return `${formatAmount(activity.measure, thisPeriod, true)} of ${formatAmount(activity.measure, target)} this ${period}`
-  }
-  return streak > 0 ? `${streak}-${period} streak` : undefined
 }
 
 /** `'numeric'` hour, not `'2-digit'`: keeps lines short enough for a 375px row. */

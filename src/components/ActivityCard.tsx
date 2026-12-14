@@ -85,8 +85,6 @@ function WeekStrip({
 
 type Shared = {
   activity: Activity
-  /** Goal progress or streak, under the name in the rail. Compact cards leave it out. */
-  stat?: string
   onOpen: () => void
 }
 
@@ -176,7 +174,6 @@ function ToggleIcon({
 
 function CardShell({
   activity,
-  stat,
   onOpen,
   running = false,
   compact = false,
@@ -192,8 +189,6 @@ function CardShell({
   /** The grid or bars, right of the rail. Compact cards leave it out. */
   children?: ReactNode
 }) {
-  // `ink-muted` on a tint is under 4.5:1.
-  const statInk = running ? 'text-ink-soft' : 'text-ink-muted'
   const surface = `flex h-full rounded-2xl ${running ? 'activity-tint activity-rail' : ''}`
   const tint = { '--activity': activity.color } as CSSProperties
 
@@ -202,24 +197,21 @@ function CardShell({
       // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
       <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
         <div style={tint} className={`${surface} gap-3 p-3`}>
-          {/* The rail: the toggle, then the name with its stat pinned to the bottom of the grid. */}
+          {/* The rail: the toggle, then the name. */}
           <div className="flex w-21 shrink-0 flex-col items-start gap-1.5">
             {toggle}
             <button
               type="button"
               onClick={onOpen}
-              className="focus-ring group flex w-full min-w-0 flex-1 flex-col justify-between gap-0.5 rounded-lg text-left"
+              className="focus-ring group block w-full min-w-0 rounded-lg text-left"
             >
-              <span className="block w-full min-w-0">
-                <span className="block truncate text-[15px] leading-5 font-bold text-ink transition-colors group-hover:text-accent-ink">
-                  {activity.name}
-                  {running && <span className="sr-only"> — timer running</span>}
-                </span>
-                {activity.archived && (
-                  <span className="block truncate text-xs text-ink-muted">Archived</span>
-                )}
+              <span className="block truncate text-[15px] leading-5 font-bold text-ink transition-colors group-hover:text-accent-ink">
+                {activity.name}
+                {running && <span className="sr-only"> — timer running</span>}
               </span>
-              {stat && <span className={`text-xs tabular-nums ${statInk}`}>{stat}</span>}
+              {activity.archived && (
+                <span className="block truncate text-xs text-ink-muted">Archived</span>
+              )}
             </button>
           </div>
 
