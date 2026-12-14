@@ -37,5 +37,7 @@ describe('summariseActivity', () => {
     expect(stats.trackedDays.get('2026-08-02')).toBe(0)
     expect(stats.thisPeriod).toBe(2 * HOUR)
     expect(stats.total).toBe(2 * HOUR)
+    expect(stats.weekTotals).toHaveLength(HISTORY_WEEKS)
+    expect(stats.weekTotals.at(-1)).toBe(2 * HOUR)
   })
 })

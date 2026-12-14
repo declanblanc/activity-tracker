@@ -1,4 +1,4 @@
-import { Play, Square } from 'lucide-react'
+import { Play, Plus, Square } from 'lucide-react'
 import {
   useCallback,
   useRef,
@@ -14,6 +14,7 @@ import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
 import { shiftKey } from '../lib/time.ts'
 import { DaySquare, HeatGrid } from './HeatGrid.tsx'
 import { TimerReadout } from './TimerReading.tsx'
+import { WeekBars } from './WeekBars.tsx'
 
 function useFittingWeeks(max: number) {
   const [weeks, setWeeks] = useState(max)
@@ -41,6 +42,9 @@ const COMPACT_DAYS = 7
 
 const STRIP_SQUARE: CSSProperties = { width: SQUARE, height: SQUARE }
 
+/** The heat grid's box (7 rows plus its 2px focus margin either side) less the readout line and its gap. */
+const BARS_HEIGHT = 7 * SQUARE + 6 * GAP + 4 - 20 - 4
+
 function WeekStrip({
   color,
   amounts,
@@ -61,7 +65,7 @@ function WeekStrip({
 
   return (
     <div
-      className="mt-2 flex"
+      className="flex shrink-0"
       style={{ '--activity': color, gap: `${GAP}px` } as CSSProperties}
     >
       {days.map((day) => (
@@ -81,29 +85,110 @@ function WeekStrip({
 
 type Shared = {
   activity: Activity
+  /** Goal progress or streak, beside the name. Compact cards leave it out. */
+  stat?: string
   onOpen: () => void
 }
 
-const roundAction = (compact: boolean) =>
-  `focus-ring ${compact ? 'size-9' : 'size-11'} shrink-0 rounded-full transition-transform duration-100 active:scale-90`
+type Badge = 'log' | 'start' | 'stop'
 
-const toggleStyle = (color: string, on: boolean): CSSProperties => ({
-  backgroundColor: on ? color : 'transparent',
-  boxShadow: on ? 'none' : `inset 0 0 0 2px ${color}`,
-  color: on ? 'var(--color-slate-950)' : color,
-})
+const BADGE_GLYPH: Record<Badge, ReactNode> = {
+  log: <Plus className="size-3" strokeWidth={3.5} />,
+  start: <Play className="size-2 translate-x-px fill-current" />,
+  stop: <Square className="size-2 fill-current" />,
+}
+
+/**
+ * The icon is the today toggle: an empty ring with the action as a badge, filled once logged or while running.
+ * The face is 40px (36px compact) inside a 44px target; the negative margin keeps the header at the face's height.
+ */
+function ToggleIcon({
+  activity,
+  compact,
+  filled,
+  running = false,
+  badge,
+  label,
+  pressed,
+  onClick,
+}: {
+  activity: Activity
+  compact: boolean
+  filled: boolean
+  running?: boolean
+  badge?: Badge
+  label: string
+  pressed: boolean
+  onClick: () => void
+}) {
+  const solid = filled || activity.archived
+  const face = (
+    <span
+      aria-hidden
+      className={`flex ${compact ? 'size-9 text-base' : 'size-10 text-lg'} shrink-0 items-center justify-center rounded-full ${
+        running ? 'activity-live' : ''
+      }`}
+      style={
+        solid
+          ? { backgroundColor: activity.color }
+          : { boxShadow: `inset 0 0 0 2px ${activity.color}` }
+      }
+    >
+      {activity.icon}
+    </span>
+  )
+
+  if (activity.archived) return face
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={pressed}
+      className={`focus-ring relative grid size-11 shrink-0 place-items-center rounded-full transition-transform duration-100 active:scale-90 ${
+        compact ? '-m-1' : '-m-0.5'
+      }`}
+    >
+      {face}
+      {badge && (
+        <span
+          aria-hidden
+          className={`absolute grid size-4 place-items-center rounded-full text-slate-950 ${
+            compact ? 'right-px bottom-px' : '-right-px -bottom-px'
+          }`}
+          style={{
+            backgroundColor: activity.color,
+            // Cut out of the face by the card fill, which the running tint shifts.
+            boxShadow: `0 0 0 2px ${
+              running
+                ? `color-mix(in oklab, ${activity.color} 8%, var(--color-surface))`
+                : 'var(--color-surface)'
+            }`,
+          }}
+        >
+          {BADGE_GLYPH[badge]}
+        </span>
+      )}
+    </button>
+  )
+}
 
 function CardShell({
   activity,
+  stat,
   onOpen,
   running = false,
   compact = false,
-  action,
+  toggle,
+  trailing,
   children,
 }: Shared & {
   running?: boolean
   compact?: boolean
-  action: ReactNode
+  toggle: ReactNode
+  /** Compact cards put the week strip or timer here, on the header row. */
+  trailing?: ReactNode
   children?: ReactNode
 }) {
   return (
@@ -111,27 +196,20 @@ function CardShell({
     <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
       <div
         style={{ '--activity': activity.color } as CSSProperties}
-        className={`flex h-full flex-col rounded-2xl ${compact ? 'p-2.5' : 'p-4'} ${running ? 'activity-tint activity-rail' : ''}`}
+        className={`flex h-full flex-col rounded-2xl ${compact ? 'p-2.5' : 'p-3'} ${running ? 'activity-tint activity-rail' : ''}`}
       >
         <div className="flex items-center gap-3">
+          {toggle}
+
           <button
             type="button"
             onClick={onOpen}
-            className="focus-ring group flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left"
+            className="focus-ring group flex min-w-0 flex-1 items-baseline justify-between gap-3 rounded-lg text-left"
           >
-            <span
-              aria-hidden
-              className={`flex ${compact ? 'size-7 text-sm' : 'size-10 text-lg'} shrink-0 items-center justify-center rounded-full ${
-                running ? 'activity-live' : ''
-              }`}
-              style={{ backgroundColor: activity.color }}
-            >
-              {activity.icon}
-            </span>
             <span className="min-w-0">
               <span
                 className={`block truncate font-bold text-ink transition-colors group-hover:text-accent-ink ${
-                  compact ? 'text-base' : 'text-xl'
+                  compact ? 'text-base' : 'text-lg'
                 }`}
               >
                 {activity.name}
@@ -141,9 +219,17 @@ function CardShell({
                 <span className="block truncate text-xs text-ink-muted">Archived</span>
               )}
             </span>
+            {stat && !compact && (
+              // `ink-muted` on a tint is under 4.5:1.
+              <span
+                className={`shrink-0 text-xs tabular-nums ${running ? 'text-ink-soft' : 'text-ink-muted'}`}
+              >
+                {stat}
+              </span>
+            )}
           </button>
 
-          {!activity.archived && action}
+          {trailing}
         </div>
 
         {children}
@@ -173,51 +259,51 @@ export function CountCard({
   const { activity } = shared
   const doneToday = isChecked(amounts, today)
   const [strip, weeks] = useFittingWeeks(HISTORY_WEEKS)
-  const round = roundAction(compact)
+  const onDay = activity.archived ? undefined : onToggleDay
+
+  const toggle = running ? (
+    <ToggleIcon
+      activity={activity}
+      compact={compact}
+      filled
+      running
+      badge="stop"
+      label={`Stop ${activity.name}`}
+      pressed
+      onClick={onStop}
+    />
+  ) : (
+    <ToggleIcon
+      activity={activity}
+      compact={compact}
+      filled={doneToday}
+      badge={doneToday ? undefined : 'log'}
+      label={doneToday ? `Un-log ${activity.name} for today` : `Log ${activity.name} for today`}
+      pressed={doneToday}
+      onClick={onToggleToday}
+    />
+  )
 
   return (
     <CardShell
       {...shared}
       running={running}
       compact={compact}
-      action={
-        running ? (
-          // Filled: a ghost button has nothing to read against on the tint.
-          <button
-            type="button"
-            onClick={onStop}
-            aria-label={`Stop ${activity.name}`}
-            className={`${round} grid place-items-center`}
-            style={{ backgroundColor: activity.color, color: 'var(--color-slate-950)' }}
-          >
-            <Square className="size-4 fill-current" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onToggleToday}
-            aria-pressed={doneToday}
-            aria-label={
-              doneToday ? `Un-log ${activity.name} for today` : `Log ${activity.name} for today`
-            }
-            className={`${round} grid place-items-center text-lg font-semibold`}
-            style={toggleStyle(activity.color, doneToday)}
-          >
-            {doneToday ? '✓' : '+'}
-          </button>
+      toggle={toggle}
+      trailing={
+        compact && (
+          <WeekStrip
+            color={activity.color}
+            amounts={amounts}
+            createdAt={activity.createdAt}
+            today={today}
+            onToggleDay={onDay}
+          />
         )
       }
     >
-      {compact ? (
-        <WeekStrip
-          color={activity.color}
-          amounts={amounts}
-          createdAt={activity.createdAt}
-          today={today}
-          onToggleDay={activity.archived ? undefined : onToggleDay}
-        />
-      ) : (
-        <div className="mt-3" ref={strip}>
+      {!compact && (
+        <div className="mt-2" ref={strip}>
           <HeatGrid
             color={activity.color}
             amounts={amounts}
@@ -229,7 +315,7 @@ export function CountCard({
             weeklyTarget={
               activity.measure === 'count' ? (targetAt(activity, 'week') ?? undefined) : undefined
             }
-            onDayActivate={activity.archived ? undefined : onToggleDay}
+            onDayActivate={onDay}
           />
         </div>
       )}
@@ -240,6 +326,7 @@ export function CountCard({
 export function DurationCard({
   startedAt,
   todayTotal,
+  weekTotals,
   compact = false,
   onStart,
   onStop,
@@ -247,36 +334,50 @@ export function DurationCard({
 }: Shared & {
   startedAt?: number
   todayTotal: number
+  /** One per heat-grid week, oldest first. */
+  weekTotals: number[]
   compact?: boolean
   onStart: () => void
   onStop: () => void
 }) {
   const { activity } = shared
   const running = startedAt !== undefined
+  const [strip, weeks] = useFittingWeeks(HISTORY_WEEKS)
 
   return (
     <CardShell
       {...shared}
       running={running}
       compact={compact}
-      action={
-        <button
-          type="button"
+      toggle={
+        <ToggleIcon
+          activity={activity}
+          compact={compact}
+          filled={running}
+          running={running}
+          badge={running ? 'stop' : 'start'}
+          label={`${running ? 'Stop' : 'Start'} ${activity.name}`}
+          pressed={running}
           onClick={running ? onStop : onStart}
-          aria-pressed={running}
-          aria-label={`${running ? 'Stop' : 'Start'} ${activity.name}`}
-          className={`${roundAction(compact)} grid place-items-center`}
-          style={toggleStyle(activity.color, running)}
-        >
-          {running ? (
-            <Square className="size-4 fill-current" />
-          ) : (
-            <Play className="size-4 translate-x-px fill-current" />
-          )}
-        </button>
+        />
+      }
+      trailing={
+        compact && <TimerReadout startedAt={startedAt} todayTotal={todayTotal} short />
       }
     >
-      <TimerReadout startedAt={startedAt} todayTotal={todayTotal} compact={compact} />
+      {!compact && (
+        <div className="mt-2 flex flex-1 flex-col justify-end" ref={strip}>
+          <TimerReadout startedAt={startedAt} todayTotal={todayTotal} />
+          <WeekBars
+            className="mt-1"
+            color={activity.color}
+            totals={weekTotals}
+            weeks={weeks}
+            height={BARS_HEIGHT}
+            running={running}
+          />
+        </div>
+      )}
     </CardShell>
   )
 }

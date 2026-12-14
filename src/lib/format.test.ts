@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatAmount,
+  formatCardStat,
   formatDuration,
   formatElapsed,
   formatSlice,
   formatSpan,
 } from './format.ts'
-import { local } from '../testing.ts'
+import { activity, local } from '../testing.ts'
 import { dayWindow, HOUR, MINUTE, monthWindow, weekWindow, yearWindow } from './time.ts'
 
 describe('formatElapsed', () => {
@@ -89,5 +90,27 @@ describe('formatSlice', () => {
 
   it('names a month without its year', () => {
     expect(formatSlice(monthWindow(local('2026-03-15T12:00:00-07:00')), 'month')).toBe('March')
+  })
+})
+
+describe('formatCardStat', () => {
+  it('reports progress on a weekly goal', () => {
+    const weekly = activity({ measure: 'count', targetAmount: 3, targetPeriod: 'week' })
+    expect(formatCardStat(weekly, 2, 4)).toBe('2 of 3 days this week')
+  })
+
+  it('reports a timed goal in time', () => {
+    const weekly = activity({ measure: 'duration', targetAmount: 3 * HOUR, targetPeriod: 'week' })
+    expect(formatCardStat(weekly, HOUR + 20 * MINUTE, 0)).toBe('1h 20m of 3h this week')
+  })
+
+  it('falls back to the streak without a weekly or monthly goal', () => {
+    expect(formatCardStat(activity({ measure: 'count' }), 1, 12)).toBe('12-day streak')
+    const daily = activity({ measure: 'count', targetAmount: 1, targetPeriod: 'day' })
+    expect(formatCardStat(daily, 1, 3)).toBe('3-day streak')
+  })
+
+  it('says nothing with no streak to show', () => {
+    expect(formatCardStat(activity({ measure: 'count' }), 0, 0)).toBeUndefined()
   })
 })

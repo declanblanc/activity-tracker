@@ -18,6 +18,8 @@ const STREAK_PERIODS: Record<Period, number> = {
 export type ActivityStats = {
   gridAmounts: Map<DateKey, number>
   trackedDays: Map<DateKey, number>
+  /** Scored amount per `horizon` week, oldest first: what a timer card's bars draw. */
+  weekTotals: number[]
   thisPeriod: number
   streak: number
   longest: number
@@ -48,6 +50,7 @@ export function summariseActivity(
   return {
     gridAmounts: checkOffs,
     trackedDays: tracked,
+    weekTotals: periodAmounts(amounts, horizon).map((week) => week.total),
     thisPeriod,
     streak: current,
     longest,

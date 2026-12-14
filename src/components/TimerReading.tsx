@@ -18,40 +18,33 @@ export function TimerReading({
   return todayTotal > 0 ? `${formatDuration(todayTotal)} today` : 'Not started today'
 }
 
+/** One line: the figure, then a caption. `short` drops "this session" so it fits beside a compact card's name. */
 export function TimerReadout({
   startedAt,
   todayTotal,
-  compact = false,
+  short = false,
+  className = '',
 }: {
   startedAt?: number
   todayTotal: number
-  compact?: boolean
+  short?: boolean
+  className?: string
 }) {
   const now = useNow(1000)
   const running = startedAt !== undefined
+  const today = `${formatDuration(todayTotal)} today`
 
   const [figure, caption] = running
-    ? [formatElapsed(now - startedAt), `this session · ${formatDuration(todayTotal)} today`]
+    ? [formatElapsed(now - startedAt), short ? today : `this session · ${today}`]
     : [formatDuration(todayTotal), 'today']
 
   // `ink-muted` on a tint is under 4.5:1.
   const captionColor = running ? 'text-ink-soft' : 'text-ink-muted'
 
-  if (compact) {
-    return (
-      <p className="mt-2 flex min-w-0 items-baseline gap-2 tabular-nums">
-        <span className="text-base leading-5 font-semibold text-ink">{figure}</span>
-        <span className={`truncate text-xs ${captionColor}`}>{caption}</span>
-      </p>
-    )
-  }
-
   return (
-    <div className="flex min-w-0 flex-1 flex-col justify-center pt-4 pb-2">
-      <p className="text-4xl leading-none font-semibold tracking-tight text-ink tabular-nums">
-        {figure}
-      </p>
-      <p className={`mt-2 truncate text-xs ${captionColor}`}>{caption}</p>
-    </div>
+    <p className={`flex min-w-0 items-baseline gap-2 tabular-nums ${className}`}>
+      <span className="text-base leading-5 font-semibold text-ink">{figure}</span>
+      <span className={`truncate text-xs ${captionColor}`}>{caption}</span>
+    </p>
   )
 }
