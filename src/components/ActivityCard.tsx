@@ -85,7 +85,7 @@ function WeekStrip({
 
 type Shared = {
   activity: Activity
-  /** Goal progress or streak, beside the name. Compact cards leave it out. */
+  /** Goal progress or streak, under the name in the rail. Compact cards leave it out. */
   stat?: string
   onOpen: () => void
 }
@@ -189,50 +189,68 @@ function CardShell({
   toggle: ReactNode
   /** Compact cards put the week strip or timer here, on the header row. */
   trailing?: ReactNode
+  /** The grid or bars, right of the rail. Compact cards leave it out. */
   children?: ReactNode
 }) {
+  // `ink-muted` on a tint is under 4.5:1.
+  const statInk = running ? 'text-ink-soft' : 'text-ink-muted'
+  const surface = `flex h-full rounded-2xl ${running ? 'activity-tint activity-rail' : ''}`
+  const tint = { '--activity': activity.color } as CSSProperties
+
+  if (!compact) {
+    return (
+      // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
+      <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
+        <div style={tint} className={`${surface} gap-3 p-3`}>
+          {/* The rail: the toggle, then the name with its stat pinned to the bottom of the grid. */}
+          <div className="flex w-21 shrink-0 flex-col items-start gap-1.5">
+            {toggle}
+            <button
+              type="button"
+              onClick={onOpen}
+              className="focus-ring group flex w-full min-w-0 flex-1 flex-col justify-between gap-0.5 rounded-lg text-left"
+            >
+              <span className="block w-full min-w-0">
+                <span className="block truncate text-[15px] leading-5 font-bold text-ink transition-colors group-hover:text-accent-ink">
+                  {activity.name}
+                  {running && <span className="sr-only"> — timer running</span>}
+                </span>
+                {activity.archived && (
+                  <span className="block truncate text-xs text-ink-muted">Archived</span>
+                )}
+              </span>
+              {stat && <span className={`text-xs tabular-nums ${statInk}`}>{stat}</span>}
+            </button>
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col justify-end">{children}</div>
+        </div>
+      </div>
+    )
+  }
+
   return (
-    // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
     <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
-      <div
-        style={{ '--activity': activity.color } as CSSProperties}
-        className={`flex h-full flex-col rounded-2xl ${compact ? 'p-2.5' : 'p-3'} ${running ? 'activity-tint activity-rail' : ''}`}
-      >
+      <div style={tint} className={`${surface} flex-col p-2.5`}>
         <div className="flex items-center gap-3">
           {toggle}
 
           <button
             type="button"
             onClick={onOpen}
-            className="focus-ring group flex min-w-0 flex-1 items-baseline justify-between gap-3 rounded-lg text-left"
+            className="focus-ring group min-w-0 flex-1 rounded-lg text-left"
           >
-            <span className="min-w-0">
-              <span
-                className={`block truncate font-bold text-ink transition-colors group-hover:text-accent-ink ${
-                  compact ? 'text-base' : 'text-lg'
-                }`}
-              >
-                {activity.name}
-                {running && <span className="sr-only"> — timer running</span>}
-              </span>
-              {activity.archived && (
-                <span className="block truncate text-xs text-ink-muted">Archived</span>
-              )}
+            <span className="block truncate text-base font-bold text-ink transition-colors group-hover:text-accent-ink">
+              {activity.name}
+              {running && <span className="sr-only"> — timer running</span>}
             </span>
-            {stat && !compact && (
-              // `ink-muted` on a tint is under 4.5:1.
-              <span
-                className={`shrink-0 text-xs tabular-nums ${running ? 'text-ink-soft' : 'text-ink-muted'}`}
-              >
-                {stat}
-              </span>
+            {activity.archived && (
+              <span className="block truncate text-xs text-ink-muted">Archived</span>
             )}
           </button>
 
           {trailing}
         </div>
-
-        {children}
       </div>
     </div>
   )
@@ -303,7 +321,7 @@ export function CountCard({
       }
     >
       {!compact && (
-        <div className="mt-2" ref={strip}>
+        <div ref={strip}>
           <HeatGrid
             color={activity.color}
             amounts={amounts}
@@ -366,7 +384,7 @@ export function DurationCard({
       }
     >
       {!compact && (
-        <div className="mt-2 flex flex-1 flex-col justify-end" ref={strip}>
+        <div ref={strip}>
           <TimerReadout startedAt={startedAt} todayTotal={todayTotal} />
           <WeekBars
             className="mt-1"
