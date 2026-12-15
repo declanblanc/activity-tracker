@@ -17,14 +17,13 @@ const FADED_SHARE = 3 / 4
 const FADED_STRENGTH = 0.1
 
 /**
- * A card column's colour strength: `FADED_STRENGTH` at the oldest, full past the faded share. The curve is quadratic,
- * so the newer faded columns stay near full and most of the fade lands on the oldest few.
+ * A card column's colour strength: `FADED_STRENGTH` at the oldest, full past the faded share. The 1.5 power leans
+ * the fade toward the oldest columns; a square would leave the newer faded columns too near full to see.
  */
 export function fadeStrength(column: number, columns: number): number {
   const faded = Math.floor(columns * FADED_SHARE)
   if (column >= faded) return 1
-  const remaining = 1 - column / faded
-  return 1 - (1 - FADED_STRENGTH) * remaining * remaining
+  return 1 - (1 - FADED_STRENGTH) * (1 - column / faded) ** 1.5
 }
 
 export function weekGrid(endKey: DateKey, weeks: number): (DateKey | null)[] {
