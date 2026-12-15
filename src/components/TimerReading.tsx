@@ -18,16 +18,21 @@ export function TimerReading({
   return todayTotal > 0 ? `${formatDuration(todayTotal)} today` : 'Not started today'
 }
 
-/** One line: the figure, then a caption. `short` drops "this session" so it fits beside a compact card's name. */
+/**
+ * The figure, then a caption. `short` drops "this session" so it fits beside a compact card's name;
+ * `wrap` sets both at caption size, centred, wrapping only when a running timer needs it, for the narrow rail.
+ */
 export function TimerReadout({
   startedAt,
   todayTotal,
   short = false,
+  wrap = false,
   className = '',
 }: {
   startedAt?: number
   todayTotal: number
   short?: boolean
+  wrap?: boolean
   className?: string
 }) {
   const now = useNow(1000)
@@ -40,6 +45,18 @@ export function TimerReadout({
 
   // `ink-muted` on a tint is under 4.5:1.
   const captionColor = running ? 'text-ink-soft' : 'text-ink-muted'
+
+  if (wrap) {
+    return (
+      // A span: the rail sets it inside the name's button, where a <p> is invalid.
+      <span
+        className={`flex min-w-0 flex-wrap items-baseline justify-center gap-x-1.5 tabular-nums ${className}`}
+      >
+        <span className="text-xs font-semibold text-ink">{figure}</span>
+        <span className={`text-xs ${captionColor}`}>{caption}</span>
+      </span>
+    )
+  }
 
   return (
     <p className={`flex min-w-0 items-baseline gap-2 tabular-nums ${className}`}>

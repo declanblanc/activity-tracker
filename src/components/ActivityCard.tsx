@@ -42,8 +42,8 @@ const COMPACT_DAYS = 7
 
 const STRIP_SQUARE: CSSProperties = { width: SQUARE, height: SQUARE }
 
-/** The heat grid's box (7 rows plus its 2px focus margin either side) less the readout line and its gap. */
-const BARS_HEIGHT = 7 * SQUARE + 6 * GAP + 4 - 20 - 4
+/** The heat grid's box: 7 rows plus its 2px focus margin either side. */
+const BARS_HEIGHT = 7 * SQUARE + 6 * GAP + 4
 
 function WeekStrip({
   color,
@@ -182,6 +182,7 @@ function CardShell({
   compact = false,
   toggle,
   trailing,
+  detail,
   children,
 }: Shared & {
   running?: boolean
@@ -189,6 +190,8 @@ function CardShell({
   toggle: ReactNode
   /** Compact cards put the week strip or timer here, on the header row. */
   trailing?: ReactNode
+  /** Under the name in the rail: a timer card's reading. */
+  detail?: ReactNode
   /** The grid or bars, right of the rail. Compact cards leave it out. */
   children?: ReactNode
 }) {
@@ -218,6 +221,7 @@ function CardShell({
                 {activity.archived && (
                   <span className="block truncate text-xs text-ink-muted">Archived</span>
                 )}
+                {detail}
               </span>
               {stat && <span className={`text-xs tabular-nums ${statInk}`}>{stat}</span>}
             </button>
@@ -382,16 +386,25 @@ export function DurationCard({
       trailing={
         compact && <TimerReadout startedAt={startedAt} todayTotal={todayTotal} short />
       }
+      detail={
+        !compact && (
+          <TimerReadout
+            className="mt-0.5"
+            startedAt={startedAt}
+            todayTotal={todayTotal}
+            short
+            wrap
+          />
+        )
+      }
     >
       {!compact && (
-        <div ref={strip}>
-          <TimerReadout startedAt={startedAt} todayTotal={todayTotal} />
+        <div className="flex flex-1 flex-col" ref={strip}>
           <WeekBars
-            className="mt-1"
             color={activity.color}
             totals={weekTotals}
             weeks={weeks}
-            height={BARS_HEIGHT}
+            minHeight={BARS_HEIGHT}
             running={running}
           />
         </div>

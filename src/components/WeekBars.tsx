@@ -1,18 +1,21 @@
 import { GAP, SQUARE } from '../lib/heatStrip.ts'
 
-/** One bar per heat-grid column, oldest first, so a timer card lines up with a habit card beside it. */
+/**
+ * One bar per heat-grid column, oldest first, so a timer card lines up with a habit card beside it.
+ * Fills the height it is given, never less than `minHeight`, so a taller card gets taller bars.
+ */
 export function WeekBars({
   color,
   totals,
   weeks,
-  height,
+  minHeight,
   running = false,
   className = '',
 }: {
   color: string
   totals: number[]
   weeks: number
-  height: number
+  minHeight: number
   running?: boolean
   className?: string
 }) {
@@ -26,8 +29,8 @@ export function WeekBars({
   return (
     <div
       aria-hidden="true"
-      className={`flex items-end justify-between ${className}`}
-      style={{ height, gap: GAP }}
+      className={`flex flex-1 items-end justify-between ${className}`}
+      style={{ minHeight, gap: GAP }}
     >
       {shown.map((total, index) => {
         const filled = total > 0 && peak > 0
@@ -37,7 +40,7 @@ export function WeekBars({
             className="shrink-0 rounded-[3px]"
             style={{
               width: SQUARE,
-              height: filled ? Math.max(4, Math.round((total / peak) * height)) : 3,
+              height: filled ? `max(4px, ${((total / peak) * 100).toFixed(1)}%)` : 3,
               backgroundColor: filled ? color : empty,
               outline: index === shown.length - 1 ? '2px solid var(--color-ink-muted)' : undefined,
               outlineOffset: 1,
