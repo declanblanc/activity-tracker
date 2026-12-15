@@ -192,7 +192,7 @@ function CardShell({
   trailing?: ReactNode
   /** Under the name in the rail: a timer card's reading. */
   detail?: ReactNode
-  /** The grid or bars, right of the rail. Compact cards leave it out. */
+  /** The grid or bars, left of the rail. Compact cards leave it out. */
   children?: ReactNode
 }) {
   // `ink-muted` on a tint is under 4.5:1.
@@ -204,8 +204,8 @@ function CardShell({
     return (
       // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
       <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
-        <div style={tint} className={`${surface} gap-3 p-3`}>
-          {/* The rail: the toggle, the name and its stat, centred on the grid. */}
+        <div style={tint} className={`${surface} flex-row-reverse gap-3 p-3`}>
+          {/* The rail, drawn right of the grid but first in tab order: the toggle, the name and its stat. */}
           <div className="flex w-21 shrink-0 flex-col items-center justify-center gap-1.5">
             {toggle}
             <button
