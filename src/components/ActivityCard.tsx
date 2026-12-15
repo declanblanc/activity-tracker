@@ -236,13 +236,14 @@ function CardShell({
   return (
     <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
       <div style={tint} className={`${surface} flex-col p-2.5`}>
-        <div className="flex items-center gap-3">
+        {/* Mirrors the full card: the toggle at the right edge, still first in tab order. */}
+        <div className="flex flex-row-reverse items-center gap-3">
           {toggle}
 
           <button
             type="button"
             onClick={onOpen}
-            className="focus-ring group min-w-0 flex-1 rounded-lg text-left"
+            className="focus-ring group min-w-0 flex-1 rounded-lg text-right"
           >
             <span className="block truncate text-base font-bold text-ink transition-colors group-hover:text-accent-ink">
               {activity.name}
