@@ -1,9 +1,23 @@
 import { describe, expect, it, test } from 'vitest'
-import { columnTotals, weekGrid, weeksThatFit } from './heatStrip.ts'
+import { columnTotals, fadeStrength, weekGrid, weeksThatFit } from './heatStrip.ts'
 import { parseKey, shiftKey } from './time.ts'
 
 // Columns are 13px wide with a 3px gap between them, so n weeks measure 16n - 3.
 const widthOf = (weeks: number) => weeks * 16 - 3
+
+test('fades the oldest three quarters of the columns', () => {
+  const strengths = Array.from({ length: 12 }, (_, column) => fadeStrength(column, 12))
+  expect(strengths[0]).toBeCloseTo(0.1)
+  expect(strengths.slice(0, 9).every((strength, i) => i === 0 || strength > strengths[i - 1])).toBe(true)
+  expect(strengths[8]).toBeLessThan(1)
+  expect(strengths.slice(9)).toEqual([1, 1, 1])
+})
+
+test('keeps filled squares at half strength or more', () => {
+  expect(fadeStrength(0, 12, true)).toBe(0.5)
+  expect(fadeStrength(8, 12, true)).toBe(fadeStrength(8, 12))
+  expect(fadeStrength(11, 12, true)).toBe(1)
+})
 
 test('fills the width with whole columns', () => {
   expect(weeksThatFit(widthOf(10))).toBe(10)

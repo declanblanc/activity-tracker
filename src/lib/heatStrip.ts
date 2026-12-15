@@ -8,6 +8,19 @@ export const GAP = 3
 export const weeksThatFit = (width: number) =>
   Math.max(1, Math.floor((width + GAP) / (SQUARE + GAP)))
 
+/** The share of a card's columns that fade, oldest first, and the strength the oldest keeps. */
+const FADED_SHARE = 3 / 4
+const FADED_STRENGTH = 0.1
+const FILLED_STRENGTH = 0.5
+
+/** A card column's colour strength, 0 to 1. The 1.5 power concentrates the fade in the oldest columns. */
+export function fadeStrength(column: number, columns: number, filled = false): number {
+  const faded = Math.floor(columns * FADED_SHARE)
+  if (column >= faded) return 1
+  const strength = 1 - (1 - FADED_STRENGTH) * (1 - column / faded) ** 1.5
+  return filled ? Math.max(FILLED_STRENGTH, strength) : strength
+}
+
 /**
  * Column-major: index `column * 7 + row`. Columns start on `WEEK_STARTS_ON`, matching `weekWindow`.
  * Days after `endKey` come back `null`.

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import type { DateKey } from '../data/types.ts'
 import { isChecked, trackedSince } from '../lib/days.ts'
-import { columnTotals, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
+import { columnTotals, fadeStrength, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
 import { formatKey } from '../lib/time.ts'
 
 type DayCredit = 'untracked' | 'none' | 'partial' | 'full'
@@ -17,8 +17,13 @@ type Props = {
   weeklyTarget?: number
   /** Spread the sub-column remainder across the gaps so the grid ends flush with its container. */
   fillWidth?: boolean
+  /** Fade the older columns. Cards only. */
+  fadeHistory?: boolean
   onDayActivate?: (day: DateKey) => void
 }
+
+/** The grid's rendered height: 7 rows, plus the 2px the scroller's padding adds top and bottom. */
+export const GRID_HEIGHT = 7 * SQUARE + 6 * GAP + 4
 
 /** Check-off activities only: takes a colour and target rather than an `Activity`, so there is no `measure` to branch on. */
 export function HeatGrid({
@@ -29,15 +34,25 @@ export function HeatGrid({
   weeks,
   weeklyTarget,
   fillWidth = false,
+  fadeHistory = false,
   onDayActivate,
 }: Props) {
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
   const since = useMemo(() => trackedSince(createdAt, amounts), [createdAt, amounts])
-  // Columns holding any pre-tracking day, which is the span an untracked square's `--age` runs across.
-  const untrackedColumns = useMemo(
-    () => Math.ceil(cells.filter((day) => day !== null && day < since).length / 7),
-    [cells, since],
+  const columnStyles = useMemo(
+    () =>
+      fadeHistory
+        ? Array.from(
+            { length: weeks },
+            (_, column) =>
+              ({
+                '--strength': fadeStrength(column, weeks),
+                '--fill-strength': fadeStrength(column, weeks, true),
+              }) as CSSProperties,
+          )
+        : [],
+    [fadeHistory, weeks],
   )
 
   // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores.
@@ -74,26 +89,22 @@ export function HeatGrid({
     // The scroller clips, so `p-1` leaves room for the 4px focus ring and the today outline; the negative margins keep the squares where they were.
     <div ref={scroller} className="-mx-1 -my-0.5 overflow-x-auto overscroll-x-contain p-1">
       <div style={gridStyle}>
-        {cells.map((day, index) =>
-          day === null ? (
-            <div key={`empty-${index}`} aria-hidden="true" />
-          ) : (
+        {cells.map((day, index) => {
+          if (day === null) return <div key={`empty-${index}`} aria-hidden="true" />
+          const column = Math.floor(index / 7)
+          return (
             <DaySquare
               key={day}
               day={day}
               today={today}
               done={isChecked(amounts, day)}
               untracked={day < since}
-              style={
-                day < since
-                  ? ({ '--age': 1 - Math.floor(index / 7) / untrackedColumns } as CSSProperties)
-                  : undefined
-              }
-              weekMet={metWeeks[Math.floor(index / 7)] ?? false}
+              style={columnStyles[column]}
+              weekMet={metWeeks[column] ?? false}
               onActivate={onDayActivate}
             />
-          ),
-        )}
+          )
+        })}
       </div>
     </div>
   )

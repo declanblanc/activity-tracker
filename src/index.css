@@ -57,21 +57,21 @@ html {
 }
 
 @layer components {
+  /**
+   * `--strength` (1 unless a card's `HeatGrid` fades the column) thins each fill rather than setting `opacity`, so the
+   * today and focus outlines stay solid.
+   */
   .heat-square {
     border-radius: 0.1875rem;
     /* `raised`, not `recess`: recess is nearly invisible against the panel a square sits in. */
-    background-color: var(--color-raised);
+    background-color: color-mix(
+      in oklab,
+      var(--square-fill, var(--color-raised)) calc(var(--strength, 1) * 100%),
+      transparent
+    );
     transition:
       background-color 120ms ease-out,
       transform 120ms ease-out;
-  }
-
-  /**
-   * Empty square on a running card: the tint moves the card fill but not the opaque square, collapsing the step to 1.00:1
-   * and hiding the grid. Re-tint its base by the same 8%. Before the hover rule, which has the same specificity.
-   */
-  .activity-tint .heat-square[data-credit='none'] {
-    background-color: color-mix(in oklab, var(--activity) 8%, var(--color-raised));
   }
 
   /**
@@ -79,21 +79,18 @@ html {
    * No value clears 3:1 on both pairs, so partial vs empty gets the guarantee.
    */
   .heat-square[data-credit='partial'] {
-    background-color: color-mix(in oklab, var(--activity) 60%, transparent);
+    background-color: color-mix(in oklab, var(--activity) calc(var(--fill-strength, 1) * 60%), transparent);
   }
 
   .heat-square[data-credit='full'] {
-    background-color: var(--activity);
+    background-color: color-mix(in oklab, var(--activity) calc(var(--fill-strength, 1) * 100%), transparent);
   }
 
-  /**
-   * A day before the activity existed fades into the past: 55% of an empty square next to the start, 5% at the grid's
-   * far edge, so it reads as no data rather than a miss. `--age` (0 newest, 1 oldest) is set per square by `HeatGrid`.
-   */
+  /** A day before the activity existed: a dimmer empty square, so it reads as no data rather than a miss. */
   .heat-square[data-credit='untracked'] {
     background-color: color-mix(
       in oklab,
-      var(--color-raised) calc(55% - var(--age, 0) * 50%),
+      var(--color-raised) calc(var(--strength, 1) * 55%),
       transparent
     );
   }
@@ -139,7 +136,11 @@ html {
  * Nothing dimmer than ink-soft goes on a tint. Full strength only where no text sits (the dot and the rail).
  */
 @utility activity-tint {
-  background-color: color-mix(in oklab, var(--activity) 8%, transparent);
+  --tint: 8%;
+  background-color: color-mix(in oklab, var(--activity) var(--tint), transparent);
+  /* The tint shifts the card behind opaque fills, so they take it too or their step to the card collapses. */
+  --card-fill: color-mix(in oklab, var(--activity) var(--tint), var(--color-surface));
+  --square-fill: color-mix(in oklab, var(--activity) var(--tint), var(--color-raised));
 }
 
 @utility activity-rail {

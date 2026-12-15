@@ -1,5 +1,6 @@
 import { formatDuration, formatElapsed } from '../lib/format.ts'
 import { useNow } from '../lib/useNow.ts'
+import { captionInk } from './captionInk.ts'
 
 /** Owns the once-a-second tick, so the screen does not re-render every card each second. */
 export function TimerReading({
@@ -18,14 +19,15 @@ export function TimerReading({
   return todayTotal > 0 ? `${formatDuration(todayTotal)} today` : 'Not started today'
 }
 
+/** The figure, then a caption. `wrap` sets both at caption size, centred and wrapping, for the card's side column. */
 export function TimerReadout({
   startedAt,
   todayTotal,
-  compact = false,
+  wrap = false,
 }: {
   startedAt?: number
   todayTotal: number
-  compact?: boolean
+  wrap?: boolean
 }) {
   const now = useNow(1000)
   const running = startedAt !== undefined
@@ -33,25 +35,21 @@ export function TimerReadout({
   const [figure, caption] = running
     ? [formatElapsed(now - startedAt), `this session · ${formatDuration(todayTotal)} today`]
     : [formatDuration(todayTotal), 'today']
+  const captionColor = captionInk(running)
 
-  // `ink-muted` on a tint is under 4.5:1.
-  const captionColor = running ? 'text-ink-soft' : 'text-ink-muted'
-
-  if (compact) {
+  if (wrap) {
     return (
-      <p className="mt-2 flex min-w-0 items-baseline gap-2 tabular-nums">
-        <span className="text-base leading-5 font-semibold text-ink">{figure}</span>
-        <span className={`truncate text-xs ${captionColor}`}>{caption}</span>
+      <p className="flex min-w-0 flex-wrap items-baseline justify-center gap-x-1.5 tabular-nums">
+        <span className="text-xs font-semibold text-ink">{figure}</span>
+        <span className={`text-xs ${captionColor}`}>{caption}</span>
       </p>
     )
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col justify-center pt-4 pb-2">
-      <p className="text-4xl leading-none font-semibold tracking-tight text-ink tabular-nums">
-        {figure}
-      </p>
-      <p className={`mt-2 truncate text-xs ${captionColor}`}>{caption}</p>
-    </div>
+    <p className="flex min-w-0 items-baseline gap-2 tabular-nums">
+      <span className="text-base leading-5 font-semibold text-ink">{figure}</span>
+      <span className={`truncate text-xs ${captionColor}`}>{caption}</span>
+    </p>
   )
 }
