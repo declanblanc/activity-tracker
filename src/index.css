@@ -97,7 +97,7 @@ html {
   /**
    * A day before the activity existed fades into the past: 55% of an empty square next to the start, 25% at the grid's
    * far edge, so it reads as no data rather than a miss. `--age` (0 newest, 1 oldest) is set per square by `HeatGrid`;
-   * a card leaves it at 0 and fades by `--strength` instead.
+   * a card leaves it at 0 and fades its older columns by `--strength` instead.
    */
   .heat-square[data-credit='untracked'] {
     background-color: color-mix(

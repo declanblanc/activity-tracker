@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import type { DateKey } from '../data/types.ts'
 import { isChecked, trackedSince } from '../lib/days.ts'
-import { columnTotals, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
+import { columnTotals, fadeStrength, GAP, SQUARE, weekGrid } from '../lib/heatStrip.ts'
 import { formatKey } from '../lib/time.ts'
 
 type DayCredit = 'untracked' | 'none' | 'partial' | 'full'
@@ -17,13 +17,10 @@ type Props = {
   weeklyTarget?: number
   /** Spread the sub-column remainder across the gaps so the grid ends flush with its container. */
   fillWidth?: boolean
-  /** Fade the older half of the columns out, every square alike, in place of fading only the days before tracking began. */
-  fadeOlderHalf?: boolean
+  /** Fade the older columns out, every square alike, in place of fading only the days before tracking began. */
+  fadeHistory?: boolean
   onDayActivate?: (day: DateKey) => void
 }
-
-/** How much of a square's colour the oldest column keeps when the older half fades. */
-const FADED_STRENGTH = 0.3
 
 /** Check-off activities only: takes a colour and target rather than an `Activity`, so there is no `measure` to branch on. */
 export function HeatGrid({
@@ -34,7 +31,7 @@ export function HeatGrid({
   weeks,
   weeklyTarget,
   fillWidth = false,
-  fadeOlderHalf = false,
+  fadeHistory = false,
   onDayActivate,
 }: Props) {
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
@@ -45,13 +42,9 @@ export function HeatGrid({
     () => Math.ceil(cells.filter((day) => day !== null && day < since).length / 7),
     [cells, since],
   )
-  const fadedColumns = fadeOlderHalf ? Math.floor(cells.length / 7 / 2) : 0
-
   function squareStyle(day: DateKey, column: number): CSSProperties | undefined {
-    if (column < fadedColumns) {
-      return { '--strength': FADED_STRENGTH + ((1 - FADED_STRENGTH) * column) / fadedColumns } as CSSProperties
-    }
-    if (fadeOlderHalf || day >= since) return undefined
+    if (fadeHistory) return { '--strength': fadeStrength(column, cells.length / 7) } as CSSProperties
+    if (day >= since) return undefined
     return { '--age': 1 - column / untrackedColumns } as CSSProperties
   }
 
