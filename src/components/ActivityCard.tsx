@@ -175,15 +175,15 @@ function CardShell({
   running = false,
   compact = false,
   toggle,
-  trailing,
+  leading,
   detail,
   children,
 }: Shared & {
   running?: boolean
   compact?: boolean
   toggle: ReactNode
-  /** Compact cards only: the week strip or timer, at the row's far end. */
-  trailing?: ReactNode
+  /** Compact cards only: the week strip or timer, at the start of the row. */
+  leading?: ReactNode
   /** Under the name: a timer card's reading. */
   detail?: ReactNode
   /** The grid or bars. Compact cards leave it out. */
@@ -213,21 +213,23 @@ function CardShell({
           running ? 'activity-tint activity-rail' : ''
         }`}
       >
+        {/* The rail sits right of the grid and last in the DOM, so tab order follows the layout. */}
         {compact ? (
           <>
-            {toggle}
+            {leading}
             <button
               type="button"
               onClick={onOpen}
-              className="focus-ring group min-w-0 flex-1 rounded-lg text-left"
+              className="focus-ring group min-w-0 flex-1 rounded-lg text-right"
             >
               {name}
               {archived}
             </button>
-            {trailing}
+            {toggle}
           </>
         ) : (
           <>
+            <div className="flex min-w-0 flex-1 flex-col justify-end">{children}</div>
             <div className="flex w-21 shrink-0 flex-col items-center justify-center gap-1.5">
               {toggle}
               <div className="flex w-full min-w-0 flex-col gap-0.5 text-center">
@@ -243,7 +245,6 @@ function CardShell({
                 {stat && <p className={`text-xs tabular-nums ${captionInk(running)}`}>{stat}</p>}
               </div>
             </div>
-            <div className="flex min-w-0 flex-1 flex-col justify-end">{children}</div>
           </>
         )}
       </div>
@@ -302,7 +303,7 @@ export function CountCard({
       running={running}
       compact={compact}
       toggle={toggle}
-      trailing={
+      leading={
         compact && (
           <WeekStrip
             color={activity.color}
@@ -373,7 +374,7 @@ export function DurationCard({
           onClick={running ? onStop : onStart}
         />
       }
-      trailing={compact && <TimerReadout startedAt={startedAt} todayTotal={todayTotal} />}
+      leading={compact && <TimerReadout startedAt={startedAt} todayTotal={todayTotal} />}
       detail={!compact && <TimerReadout startedAt={startedAt} todayTotal={todayTotal} wrap />}
     >
       {!compact && (
