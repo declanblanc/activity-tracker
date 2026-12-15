@@ -57,10 +57,14 @@ html {
 }
 
 @layer components {
+  /**
+   * `--strength` (1 unless `HeatGrid` fades the column) scales every fill toward the card behind it. A fill, not
+   * `opacity`, so the today and focus outlines stay at full strength.
+   */
   .heat-square {
     border-radius: 0.1875rem;
     /* `raised`, not `recess`: recess is nearly invisible against the panel a square sits in. */
-    background-color: var(--color-raised);
+    background-color: color-mix(in oklab, var(--color-raised) calc(var(--strength, 1) * 100%), transparent);
     transition:
       background-color 120ms ease-out,
       transform 120ms ease-out;
@@ -71,7 +75,11 @@ html {
    * and hiding the grid. Re-tint its base by the same 8%. Before the hover rule, which has the same specificity.
    */
   .activity-tint .heat-square[data-credit='none'] {
-    background-color: color-mix(in oklab, var(--activity) 8%, var(--color-raised));
+    background-color: color-mix(
+      in oklab,
+      color-mix(in oklab, var(--activity) 8%, var(--color-raised)) calc(var(--strength, 1) * 100%),
+      transparent
+    );
   }
 
   /**
@@ -79,22 +87,22 @@ html {
    * No value clears 3:1 on both pairs, so partial vs empty gets the guarantee.
    */
   .heat-square[data-credit='partial'] {
-    background-color: color-mix(in oklab, var(--activity) 60%, transparent);
+    background-color: color-mix(in oklab, var(--activity) calc(var(--strength, 1) * 60%), transparent);
   }
 
   .heat-square[data-credit='full'] {
-    background-color: var(--activity);
+    background-color: color-mix(in oklab, var(--activity) calc(var(--strength, 1) * 100%), transparent);
   }
 
   /**
    * A day before the activity existed fades into the past: 55% of an empty square next to the start, 25% at the grid's
-   * far edge, so it reads as no data rather than a miss. `--age` (0 newest, 1 oldest) is set per square by `HeatGrid`,
-   * which holds the start shade for a few weeks once the activity has history of its own.
+   * far edge, so it reads as no data rather than a miss. `--age` (0 newest, 1 oldest) is set per square by `HeatGrid`;
+   * a card leaves it at 0 and fades by `--strength` instead.
    */
   .heat-square[data-credit='untracked'] {
     background-color: color-mix(
       in oklab,
-      var(--color-raised) calc(55% - var(--age, 0) * 30%),
+      var(--color-raised) calc((55% - var(--age, 0) * 30%) * var(--strength, 1)),
       transparent
     );
   }

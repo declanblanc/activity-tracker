@@ -334,6 +334,7 @@ export function CountCard({
             today={today}
             weeks={weeks}
             fillWidth
+            fadeOlderHalf
             // Days only: a duration target is milliseconds, which no column of squares can score.
             weeklyTarget={
               activity.measure === 'count' ? (targetAt(activity, 'week') ?? undefined) : undefined

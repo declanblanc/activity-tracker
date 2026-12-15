@@ -17,16 +17,13 @@ type Props = {
   weeklyTarget?: number
   /** Spread the sub-column remainder across the gaps so the grid ends flush with its container. */
   fillWidth?: boolean
+  /** Fade the older half of the columns out, every square alike, in place of fading only the days before tracking began. */
+  fadeOlderHalf?: boolean
   onDayActivate?: (day: DateKey) => void
 }
 
-const FADE_HOLD_WEEKS = 5
-
-/** 0 at the start shade, 1 at the grid's far edge. `column` counts from the oldest; the cutoff's column is 1 back. */
-function fadeAge(column: number, untrackedColumns: number, held: number): number {
-  const back = untrackedColumns - column
-  return back <= held ? 0 : (back - held) / (untrackedColumns - held)
-}
+/** How much of a square's colour the oldest column keeps when the older half fades. */
+const FADED_STRENGTH = 0.3
 
 /** Check-off activities only: takes a colour and target rather than an `Activity`, so there is no `measure` to branch on. */
 export function HeatGrid({
@@ -37,21 +34,26 @@ export function HeatGrid({
   weeks,
   weeklyTarget,
   fillWidth = false,
+  fadeOlderHalf = false,
   onDayActivate,
 }: Props) {
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
   const since = useMemo(() => trackedSince(createdAt, amounts), [createdAt, amounts])
-  const fade = useMemo(() => {
-    const days = cells.filter((day) => day !== null)
-    const untracked = days.filter((day) => day < since).length
-    return {
-      // Columns holding any pre-tracking day, which is the span an untracked square's `--age` runs across.
-      columns: Math.ceil(untracked / 7),
-      // Once an activity has history of its own, the weeks just before it began hold the start shade.
-      held: days.length - untracked > FADE_HOLD_WEEKS * 7 ? FADE_HOLD_WEEKS : 0,
+  // Columns holding any pre-tracking day, which is the span an untracked square's `--age` runs across.
+  const untrackedColumns = useMemo(
+    () => Math.ceil(cells.filter((day) => day !== null && day < since).length / 7),
+    [cells, since],
+  )
+  const fadedColumns = fadeOlderHalf ? Math.floor(cells.length / 7 / 2) : 0
+
+  function squareStyle(day: DateKey, column: number): CSSProperties | undefined {
+    if (column < fadedColumns) {
+      return { '--strength': FADED_STRENGTH + ((1 - FADED_STRENGTH) * column) / fadedColumns } as CSSProperties
     }
-  }, [cells, since])
+    if (fadeOlderHalf || day >= since) return undefined
+    return { '--age': 1 - column / untrackedColumns } as CSSProperties
+  }
 
   // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores.
   const metWeeks = useMemo(() => {
@@ -97,11 +99,7 @@ export function HeatGrid({
               today={today}
               done={isChecked(amounts, day)}
               untracked={day < since}
-              style={
-                day < since
-                  ? ({ '--age': fadeAge(Math.floor(index / 7), fade.columns, fade.held) } as CSSProperties)
-                  : undefined
-              }
+              style={squareStyle(day, Math.floor(index / 7))}
               weekMet={metWeeks[Math.floor(index / 7)] ?? false}
               onActivate={onDayActivate}
             />
