@@ -205,13 +205,13 @@ function CardShell({
       // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
       <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
         <div style={tint} className={`${surface} gap-3 p-3`}>
-          {/* The rail: the toggle, then the name with its stat pinned to the bottom of the grid. */}
-          <div className="flex w-21 shrink-0 flex-col items-center gap-1.5">
+          {/* The rail: the toggle, the name and its stat, centred on the grid. */}
+          <div className="flex w-21 shrink-0 flex-col items-center justify-center gap-1.5">
             {toggle}
             <button
               type="button"
               onClick={onOpen}
-              className="focus-ring group flex w-full min-w-0 flex-1 flex-col justify-between gap-0.5 rounded-lg text-center"
+              className="focus-ring group flex w-full min-w-0 flex-col gap-0.5 rounded-lg text-center"
             >
               <span className="block w-full min-w-0">
                 <span className="block truncate text-[15px] leading-5 font-bold text-ink transition-colors group-hover:text-accent-ink">
