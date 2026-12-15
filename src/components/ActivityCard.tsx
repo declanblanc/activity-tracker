@@ -13,6 +13,7 @@ import { isChecked, trackedSince } from '../lib/days.ts'
 import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
 import { shiftKey } from '../lib/time.ts'
 import { DaySquare, HeatGrid } from './HeatGrid.tsx'
+import { captionInk } from './captionInk.ts'
 import { TimerReadout } from './TimerReading.tsx'
 import { WeekBars } from './WeekBars.tsx'
 
@@ -41,9 +42,6 @@ function useFittingWeeks(max: number) {
 const COMPACT_DAYS = 7
 
 const STRIP_SQUARE: CSSProperties = { width: SQUARE, height: SQUARE }
-
-/** The heat grid's box: 7 rows plus its 2px focus margin either side. */
-const BARS_HEIGHT = 7 * SQUARE + 6 * GAP + 4
 
 function WeekStrip({
   color,
@@ -85,7 +83,7 @@ function WeekStrip({
 
 type Shared = {
   activity: Activity
-  /** Goal progress or streak, under the name in the rail. Compact cards leave it out. */
+  /** Goal progress or streak, under the name. Compact cards leave it out. */
   stat?: string
   onOpen: () => void
 }
@@ -100,7 +98,7 @@ const BADGE_GLYPH: Record<Badge, ReactNode> = {
 
 /**
  * The icon is the today toggle: an empty ring with the action as a badge, filled once logged or while running.
- * The face is 40px (36px compact) inside a 44px target; the negative margin keeps the header at the face's height.
+ * The face is 40px (36px compact); the negative margin lets its 44px target overhang without taking space.
  */
 function ToggleIcon({
   activity,
@@ -109,7 +107,6 @@ function ToggleIcon({
   running = false,
   badge,
   label,
-  pressed,
   onClick,
 }: {
   activity: Activity
@@ -118,7 +115,6 @@ function ToggleIcon({
   running?: boolean
   badge?: Badge
   label: string
-  pressed: boolean
   onClick: () => void
 }) {
   const solid = filled || activity.archived
@@ -145,7 +141,7 @@ function ToggleIcon({
       type="button"
       onClick={onClick}
       aria-label={label}
-      aria-pressed={pressed}
+      aria-pressed={filled}
       className={`focus-ring relative grid size-11 shrink-0 place-items-center rounded-full transition-transform duration-100 active:scale-90 ${
         compact ? '-m-1' : '-m-0.5'
       }`}
@@ -159,12 +155,8 @@ function ToggleIcon({
           }`}
           style={{
             backgroundColor: activity.color,
-            // Cut out of the face by the card fill, which the running tint shifts.
-            boxShadow: `0 0 0 2px ${
-              running
-                ? `color-mix(in oklab, ${activity.color} 8%, var(--color-surface))`
-                : 'var(--color-surface)'
-            }`,
+            // A ring in the card's own fill, so the badge reads as cut out of the face.
+            boxShadow: '0 0 0 2px var(--card-fill, var(--color-surface))',
           }}
         >
           {BADGE_GLYPH[badge]}
@@ -188,74 +180,69 @@ function CardShell({
   running?: boolean
   compact?: boolean
   toggle: ReactNode
-  /** Compact cards put the week strip or timer here, on the header row. */
+  /** Compact cards only: the week strip or timer, at the row's far end. */
   trailing?: ReactNode
-  /** Under the name in the rail: a timer card's reading. */
+  /** Under the name: a timer card's reading. */
   detail?: ReactNode
-  /** The grid or bars, left of the rail. Compact cards leave it out. */
+  /** The grid or bars. Compact cards leave it out. */
   children?: ReactNode
 }) {
-  // `ink-muted` on a tint is under 4.5:1.
-  const statInk = running ? 'text-ink-soft' : 'text-ink-muted'
-  const surface = `flex h-full rounded-2xl ${running ? 'activity-tint activity-rail' : ''}`
   const tint = { '--activity': activity.color } as CSSProperties
+  const name = (
+    <span
+      className={`block truncate font-bold text-ink transition-colors group-hover:text-accent-ink ${
+        compact ? 'text-base' : 'text-[15px] leading-5'
+      }`}
+    >
+      {activity.name}
+      {running && <span className="sr-only"> — timer running</span>}
+    </span>
+  )
+  const archived = activity.archived && (
+    <span className="block truncate text-xs text-ink-muted">Archived</span>
+  )
 
-  if (!compact) {
-    return (
-      // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
-      <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
-        <div style={tint} className={`${surface} flex-row-reverse gap-3 p-3`}>
-          {/* The rail, drawn right of the grid but first in tab order: the toggle, the name and its stat. */}
-          <div className="flex w-21 shrink-0 flex-col items-center justify-center gap-1.5">
+  return (
+    // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
+    <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
+      {/* Reversed so the toggle sits at the right yet comes first in tab order. */}
+      <div
+        style={tint}
+        className={`flex h-full flex-row-reverse rounded-2xl ${compact ? 'items-center gap-3 p-2.5' : 'gap-3 p-3'} ${
+          running ? 'activity-tint activity-rail' : ''
+        }`}
+      >
+        {compact ? (
+          <>
             {toggle}
             <button
               type="button"
               onClick={onOpen}
-              className="focus-ring group flex w-full min-w-0 flex-col gap-0.5 rounded-lg text-center"
+              className="focus-ring group min-w-0 flex-1 rounded-lg text-right"
             >
-              <span className="block w-full min-w-0">
-                <span className="block truncate text-[15px] leading-5 font-bold text-ink transition-colors group-hover:text-accent-ink">
-                  {activity.name}
-                  {running && <span className="sr-only"> — timer running</span>}
-                </span>
-                {activity.archived && (
-                  <span className="block truncate text-xs text-ink-muted">Archived</span>
-                )}
-                {detail}
-              </span>
-              {stat && <span className={`text-xs tabular-nums ${statInk}`}>{stat}</span>}
+              {name}
+              {archived}
             </button>
-          </div>
-
-          <div className="flex min-w-0 flex-1 flex-col justify-end">{children}</div>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
-      <div style={tint} className={`${surface} flex-col p-2.5`}>
-        {/* Mirrors the full card: the toggle at the right edge, still first in tab order. */}
-        <div className="flex flex-row-reverse items-center gap-3">
-          {toggle}
-
-          <button
-            type="button"
-            onClick={onOpen}
-            className="focus-ring group min-w-0 flex-1 rounded-lg text-right"
-          >
-            <span className="block truncate text-base font-bold text-ink transition-colors group-hover:text-accent-ink">
-              {activity.name}
-              {running && <span className="sr-only"> — timer running</span>}
-            </span>
-            {activity.archived && (
-              <span className="block truncate text-xs text-ink-muted">Archived</span>
-            )}
-          </button>
-
-          {trailing}
-        </div>
+            {trailing}
+          </>
+        ) : (
+          <>
+            <div className="flex w-21 shrink-0 flex-col items-center justify-center gap-1.5">
+              {toggle}
+              <button
+                type="button"
+                onClick={onOpen}
+                className="focus-ring group flex w-full min-w-0 flex-col gap-0.5 rounded-lg text-center"
+              >
+                {name}
+                {archived}
+                {detail}
+                {stat && <span className={`text-xs tabular-nums ${captionInk(running)}`}>{stat}</span>}
+              </button>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col justify-end">{children}</div>
+          </>
+        )}
       </div>
     </div>
   )
@@ -292,7 +279,6 @@ export function CountCard({
       running
       badge="stop"
       label={`Stop ${activity.name}`}
-      pressed
       onClick={onStop}
     />
   ) : (
@@ -302,7 +288,6 @@ export function CountCard({
       filled={doneToday}
       badge={doneToday ? undefined : 'log'}
       label={doneToday ? `Un-log ${activity.name} for today` : `Log ${activity.name} for today`}
-      pressed={doneToday}
       onClick={onToggleToday}
     />
   )
@@ -381,34 +366,15 @@ export function DurationCard({
           running={running}
           badge={running ? 'stop' : 'start'}
           label={`${running ? 'Stop' : 'Start'} ${activity.name}`}
-          pressed={running}
           onClick={running ? onStop : onStart}
         />
       }
-      trailing={
-        compact && <TimerReadout startedAt={startedAt} todayTotal={todayTotal} short />
-      }
-      detail={
-        !compact && (
-          <TimerReadout
-            className="mt-0.5"
-            startedAt={startedAt}
-            todayTotal={todayTotal}
-            short
-            wrap
-          />
-        )
-      }
+      trailing={compact && <TimerReadout startedAt={startedAt} todayTotal={todayTotal} />}
+      detail={!compact && <TimerReadout startedAt={startedAt} todayTotal={todayTotal} wrap />}
     >
       {!compact && (
         <div className="flex flex-1 flex-col" ref={strip}>
-          <WeekBars
-            color={activity.color}
-            totals={weekTotals}
-            weeks={weeks}
-            minHeight={BARS_HEIGHT}
-            running={running}
-          />
+          <WeekBars color={activity.color} totals={weekTotals} weeks={weeks} />
         </div>
       )}
     </CardShell>

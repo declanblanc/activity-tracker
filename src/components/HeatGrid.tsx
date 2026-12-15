@@ -17,10 +17,13 @@ type Props = {
   weeklyTarget?: number
   /** Spread the sub-column remainder across the gaps so the grid ends flush with its container. */
   fillWidth?: boolean
-  /** Fade the older columns out, every square alike, in place of fading only the days before tracking began. */
+  /** Fade the older columns, every square alike. Cards only. */
   fadeHistory?: boolean
   onDayActivate?: (day: DateKey) => void
 }
+
+/** The grid's rendered height: 7 rows, plus the 2px the scroller's padding adds top and bottom. */
+export const GRID_HEIGHT = 7 * SQUARE + 6 * GAP + 4
 
 /** Check-off activities only: takes a colour and target rather than an `Activity`, so there is no `measure` to branch on. */
 export function HeatGrid({
@@ -37,16 +40,16 @@ export function HeatGrid({
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
   const since = useMemo(() => trackedSince(createdAt, amounts), [createdAt, amounts])
-  // Columns holding any pre-tracking day, which is the span an untracked square's `--age` runs across.
-  const untrackedColumns = useMemo(
-    () => Math.ceil(cells.filter((day) => day !== null && day < since).length / 7),
-    [cells, since],
+  const columnStyles = useMemo(
+    () =>
+      fadeHistory
+        ? Array.from(
+            { length: weeks },
+            (_, column) => ({ '--strength': fadeStrength(column, weeks) }) as CSSProperties,
+          )
+        : [],
+    [fadeHistory, weeks],
   )
-  function squareStyle(day: DateKey, column: number): CSSProperties | undefined {
-    if (fadeHistory) return { '--strength': fadeStrength(column, cells.length / 7) } as CSSProperties
-    if (day >= since) return undefined
-    return { '--age': 1 - column / untrackedColumns } as CSSProperties
-  }
 
   // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores.
   const metWeeks = useMemo(() => {
@@ -82,22 +85,22 @@ export function HeatGrid({
     // The scroller clips, so `p-1` leaves room for the 4px focus ring and the today outline; the negative margins keep the squares where they were.
     <div ref={scroller} className="-mx-1 -my-0.5 overflow-x-auto overscroll-x-contain p-1">
       <div style={gridStyle}>
-        {cells.map((day, index) =>
-          day === null ? (
-            <div key={`empty-${index}`} aria-hidden="true" />
-          ) : (
+        {cells.map((day, index) => {
+          if (day === null) return <div key={`empty-${index}`} aria-hidden="true" />
+          const column = Math.floor(index / 7)
+          return (
             <DaySquare
               key={day}
               day={day}
               today={today}
               done={isChecked(amounts, day)}
               untracked={day < since}
-              style={squareStyle(day, Math.floor(index / 7))}
-              weekMet={metWeeks[Math.floor(index / 7)] ?? false}
+              style={columnStyles[column]}
+              weekMet={metWeeks[column] ?? false}
               onActivate={onDayActivate}
             />
-          ),
-        )}
+          )
+        })}
       </div>
     </div>
   )

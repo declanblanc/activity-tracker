@@ -8,24 +8,21 @@ export const GAP = 3
 export const weeksThatFit = (width: number) =>
   Math.max(1, Math.floor((width + GAP) / (SQUARE + GAP)))
 
-/**
- * Column-major: index `column * 7 + row`. Columns start on `WEEK_STARTS_ON`, matching `weekWindow`.
- * Days after `endKey` come back `null`.
- */
-/** How much of a card's history fades, oldest first, and how much colour the oldest column keeps. */
+/** The share of a card's columns that fade, oldest first, and the strength the oldest keeps. */
 const FADED_SHARE = 3 / 4
 const FADED_STRENGTH = 0.1
 
-/**
- * A card column's colour strength: `FADED_STRENGTH` at the oldest, full past the faded share. The 1.5 power leans
- * the fade toward the oldest columns; a square would leave the newer faded columns too near full to see.
- */
+/** A card column's colour strength, 0 to 1. The 1.5 power concentrates the fade in the oldest columns. */
 export function fadeStrength(column: number, columns: number): number {
   const faded = Math.floor(columns * FADED_SHARE)
   if (column >= faded) return 1
   return 1 - (1 - FADED_STRENGTH) * (1 - column / faded) ** 1.5
 }
 
+/**
+ * Column-major: index `column * 7 + row`. Columns start on `WEEK_STARTS_ON`, matching `weekWindow`.
+ * Days after `endKey` come back `null`.
+ */
 export function weekGrid(endKey: DateKey, weeks: number): (DateKey | null)[] {
   const lastColumnStart = weekStartKey(endKey)
   const firstColumnStart = shiftKey(lastColumnStart, -(weeks - 1) * 7)
