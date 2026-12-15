@@ -33,7 +33,7 @@ export function TimerReadout({
   const running = startedAt !== undefined
 
   const [figure, caption] = running
-    ? [formatElapsed(now - startedAt), `this session · ${formatDuration(todayTotal)} today`]
+    ? [formatElapsed(now - startedAt), `${formatDuration(todayTotal)} today`]
     : [formatDuration(todayTotal), 'today']
   const captionColor = captionInk(running)
 
