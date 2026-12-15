@@ -24,7 +24,7 @@ export function WeekBars({
       style={{ minHeight: GRID_HEIGHT, gap: GAP }}
     >
       {shown.map((total, index) => {
-        const strength = (fadeStrength(index, shown.length) * 100).toFixed(1)
+        const strength = (fadeStrength(index, shown.length, total > 0) * 100).toFixed(1)
         const fill = total > 0 ? color : 'var(--square-fill, var(--color-raised))'
         return (
           <div

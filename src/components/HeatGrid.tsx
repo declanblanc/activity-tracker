@@ -17,7 +17,7 @@ type Props = {
   weeklyTarget?: number
   /** Spread the sub-column remainder across the gaps so the grid ends flush with its container. */
   fillWidth?: boolean
-  /** Fade the older columns, every square alike. Cards only. */
+  /** Fade the older columns. Cards only. */
   fadeHistory?: boolean
   onDayActivate?: (day: DateKey) => void
 }
@@ -45,7 +45,11 @@ export function HeatGrid({
       fadeHistory
         ? Array.from(
             { length: weeks },
-            (_, column) => ({ '--strength': fadeStrength(column, weeks) }) as CSSProperties,
+            (_, column) =>
+              ({
+                '--strength': fadeStrength(column, weeks),
+                '--fill-strength': fadeStrength(column, weeks, true),
+              }) as CSSProperties,
           )
         : [],
     [fadeHistory, weeks],

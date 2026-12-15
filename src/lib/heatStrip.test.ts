@@ -13,6 +13,12 @@ test('fades the oldest three quarters of the columns', () => {
   expect(strengths.slice(9)).toEqual([1, 1, 1])
 })
 
+test('keeps filled squares at half strength or more', () => {
+  expect(fadeStrength(0, 12, true)).toBe(0.5)
+  expect(fadeStrength(8, 12, true)).toBe(fadeStrength(8, 12))
+  expect(fadeStrength(11, 12, true)).toBe(1)
+})
+
 test('fills the width with whole columns', () => {
   expect(weeksThatFit(widthOf(10))).toBe(10)
   expect(weeksThatFit(widthOf(26))).toBe(26)

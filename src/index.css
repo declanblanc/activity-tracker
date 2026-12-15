@@ -79,11 +79,11 @@ html {
    * No value clears 3:1 on both pairs, so partial vs empty gets the guarantee.
    */
   .heat-square[data-credit='partial'] {
-    background-color: color-mix(in oklab, var(--activity) calc(var(--strength, 1) * 60%), transparent);
+    background-color: color-mix(in oklab, var(--activity) calc(var(--fill-strength, 1) * 60%), transparent);
   }
 
   .heat-square[data-credit='full'] {
-    background-color: color-mix(in oklab, var(--activity) calc(var(--strength, 1) * 100%), transparent);
+    background-color: color-mix(in oklab, var(--activity) calc(var(--fill-strength, 1) * 100%), transparent);
   }
 
   /** A day before the activity existed: a dimmer empty square, so it reads as no data rather than a miss. */

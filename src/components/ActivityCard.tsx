@@ -104,6 +104,7 @@ function ToggleIcon({
   activity,
   compact,
   filled,
+  pressed,
   running = false,
   badge,
   label,
@@ -112,6 +113,7 @@ function ToggleIcon({
   activity: Activity
   compact: boolean
   filled: boolean
+  pressed?: boolean
   running?: boolean
   badge?: Badge
   label: string
@@ -141,7 +143,7 @@ function ToggleIcon({
       type="button"
       onClick={onClick}
       aria-label={label}
-      aria-pressed={filled}
+      aria-pressed={pressed}
       className={`focus-ring relative grid size-11 shrink-0 place-items-center rounded-full transition-transform duration-100 active:scale-90 ${
         compact ? '-m-1' : '-m-0.5'
       }`}
@@ -205,10 +207,9 @@ function CardShell({
   return (
     // `panel` and `activity-tint` both set the background, so the tint goes on the inner wrapper.
     <div className={`panel h-full ${activity.archived ? 'opacity-50' : ''}`}>
-      {/* Reversed so the toggle sits at the right yet comes first in tab order. */}
       <div
         style={tint}
-        className={`flex h-full flex-row-reverse rounded-2xl ${compact ? 'items-center gap-3 p-2.5' : 'gap-3 p-3'} ${
+        className={`flex h-full rounded-2xl ${compact ? 'items-center gap-3 p-2.5' : 'gap-3 p-3'} ${
           running ? 'activity-tint activity-rail' : ''
         }`}
       >
@@ -218,7 +219,7 @@ function CardShell({
             <button
               type="button"
               onClick={onOpen}
-              className="focus-ring group min-w-0 flex-1 rounded-lg text-right"
+              className="focus-ring group min-w-0 flex-1 rounded-lg text-left"
             >
               {name}
               {archived}
@@ -229,16 +230,18 @@ function CardShell({
           <>
             <div className="flex w-21 shrink-0 flex-col items-center justify-center gap-1.5">
               {toggle}
-              <button
-                type="button"
-                onClick={onOpen}
-                className="focus-ring group flex w-full min-w-0 flex-col gap-0.5 rounded-lg text-center"
-              >
-                {name}
-                {archived}
+              <div className="flex w-full min-w-0 flex-col gap-0.5 text-center">
+                <button
+                  type="button"
+                  onClick={onOpen}
+                  className="focus-ring group w-full min-w-0 rounded-lg text-center"
+                >
+                  {name}
+                  {archived}
+                </button>
                 {detail}
-                {stat && <span className={`text-xs tabular-nums ${captionInk(running)}`}>{stat}</span>}
-              </button>
+                {stat && <p className={`text-xs tabular-nums ${captionInk(running)}`}>{stat}</p>}
+              </div>
             </div>
             <div className="flex min-w-0 flex-1 flex-col justify-end">{children}</div>
           </>
@@ -286,6 +289,7 @@ export function CountCard({
       activity={activity}
       compact={compact}
       filled={doneToday}
+      pressed={doneToday}
       badge={doneToday ? undefined : 'log'}
       label={doneToday ? `Un-log ${activity.name} for today` : `Log ${activity.name} for today`}
       onClick={onToggleToday}

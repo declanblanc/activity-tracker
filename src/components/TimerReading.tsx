@@ -33,17 +33,16 @@ export function TimerReadout({
   const running = startedAt !== undefined
 
   const [figure, caption] = running
-    ? [formatElapsed(now - startedAt), `${formatDuration(todayTotal)} today`]
+    ? [formatElapsed(now - startedAt), `this session · ${formatDuration(todayTotal)} today`]
     : [formatDuration(todayTotal), 'today']
   const captionColor = captionInk(running)
 
   if (wrap) {
     return (
-      // A span: it sits inside the name's button, where a <p> is invalid.
-      <span className="flex min-w-0 flex-wrap items-baseline justify-center gap-x-1.5 tabular-nums">
+      <p className="flex min-w-0 flex-wrap items-baseline justify-center gap-x-1.5 tabular-nums">
         <span className="text-xs font-semibold text-ink">{figure}</span>
         <span className={`text-xs ${captionColor}`}>{caption}</span>
-      </span>
+      </p>
     )
   }
 
