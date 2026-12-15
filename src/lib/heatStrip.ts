@@ -14,12 +14,17 @@ export const weeksThatFit = (width: number) =>
  */
 /** How much of a card's history fades, oldest first, and how much colour the oldest column keeps. */
 const FADED_SHARE = 3 / 4
-const FADED_STRENGTH = 0.3
+const FADED_STRENGTH = 0.1
 
-/** A card column's colour strength: rising from `FADED_STRENGTH` at the oldest to full past the faded share. */
+/**
+ * A card column's colour strength: `FADED_STRENGTH` at the oldest, full past the faded share. The curve is quadratic,
+ * so the newer faded columns stay near full and most of the fade lands on the oldest few.
+ */
 export function fadeStrength(column: number, columns: number): number {
   const faded = Math.floor(columns * FADED_SHARE)
-  return column < faded ? FADED_STRENGTH + ((1 - FADED_STRENGTH) * column) / faded : 1
+  if (column >= faded) return 1
+  const remaining = 1 - column / faded
+  return 1 - (1 - FADED_STRENGTH) * remaining * remaining
 }
 
 export function weekGrid(endKey: DateKey, weeks: number): (DateKey | null)[] {

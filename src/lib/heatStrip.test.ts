@@ -7,7 +7,7 @@ const widthOf = (weeks: number) => weeks * 16 - 3
 
 test('fades the oldest three quarters of the columns', () => {
   const strengths = Array.from({ length: 12 }, (_, column) => fadeStrength(column, 12))
-  expect(strengths[0]).toBeCloseTo(0.3)
+  expect(strengths[0]).toBeCloseTo(0.1)
   expect(strengths.slice(0, 9).every((strength, i) => i === 0 || strength > strengths[i - 1])).toBe(true)
   expect(strengths[8]).toBeLessThan(1)
   expect(strengths.slice(9)).toEqual([1, 1, 1])
