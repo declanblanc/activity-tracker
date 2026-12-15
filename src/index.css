@@ -87,13 +87,14 @@ html {
   }
 
   /**
-   * A day before the activity existed fades into the past: 55% of an empty square next to the start, 5% at the grid's
-   * far edge, so it reads as no data rather than a miss. `--age` (0 newest, 1 oldest) is set per square by `HeatGrid`.
+   * A day before the activity existed fades into the past: 55% of an empty square next to the start, 25% at the grid's
+   * far edge, so it reads as no data rather than a miss. `--age` (0 newest, 1 oldest) is set per square by `HeatGrid`,
+   * which holds the start shade for a few weeks once the activity has history of its own.
    */
   .heat-square[data-credit='untracked'] {
     background-color: color-mix(
       in oklab,
-      var(--color-raised) calc(55% - var(--age, 0) * 50%),
+      var(--color-raised) calc(55% - var(--age, 0) * 30%),
       transparent
     );
   }

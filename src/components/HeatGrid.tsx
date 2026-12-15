@@ -20,6 +20,14 @@ type Props = {
   onDayActivate?: (day: DateKey) => void
 }
 
+const FADE_HOLD_WEEKS = 5
+
+/** 0 at the start shade, 1 at the grid's far edge. `column` counts from the oldest; the cutoff's column is 1 back. */
+function fadeAge(column: number, untrackedColumns: number, held: number): number {
+  const back = untrackedColumns - column
+  return back <= held ? 0 : (back - held) / (untrackedColumns - held)
+}
+
 /** Check-off activities only: takes a colour and target rather than an `Activity`, so there is no `measure` to branch on. */
 export function HeatGrid({
   color,
@@ -34,11 +42,16 @@ export function HeatGrid({
   const cells = useMemo(() => weekGrid(today, weeks), [today, weeks])
   const scroller = useRef<HTMLDivElement>(null)
   const since = useMemo(() => trackedSince(createdAt, amounts), [createdAt, amounts])
-  // Columns holding any pre-tracking day, which is the span an untracked square's `--age` runs across.
-  const untrackedColumns = useMemo(
-    () => Math.ceil(cells.filter((day) => day !== null && day < since).length / 7),
-    [cells, since],
-  )
+  const fade = useMemo(() => {
+    const days = cells.filter((day) => day !== null)
+    const untracked = days.filter((day) => day < since).length
+    return {
+      // Columns holding any pre-tracking day, which is the span an untracked square's `--age` runs across.
+      columns: Math.ceil(untracked / 7),
+      // Once an activity has history of its own, the weeks just before it began hold the start shade.
+      held: days.length - untracked > FADE_HOLD_WEEKS * 7 ? FADE_HOLD_WEEKS : 0,
+    }
+  }, [cells, since])
 
   // `weekGrid` and `weekWindow` share `WEEK_STARTS_ON`, so a shaded column is the same week the goal scores.
   const metWeeks = useMemo(() => {
@@ -86,7 +99,7 @@ export function HeatGrid({
               untracked={day < since}
               style={
                 day < since
-                  ? ({ '--age': 1 - Math.floor(index / 7) / untrackedColumns } as CSSProperties)
+                  ? ({ '--age': fadeAge(Math.floor(index / 7), fade.columns, fade.held) } as CSSProperties)
                   : undefined
               }
               weekMet={metWeeks[Math.floor(index / 7)] ?? false}
