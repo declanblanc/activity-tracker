@@ -7,12 +7,10 @@ export function popFill(face: HTMLElement, ring: HTMLElement, color: string): An
 
   const radius = face.offsetWidth / 2
 
-  // The wind-up, then the pop: the fill, the snap past full size and the ring all land on this beat.
-  // It moves from the first frame and only slows on its way in, so the tap never seems to lag.
+  // The fill, the snap past full size and the ring all land on this beat.
   const pop = 190
 
   // Ends on a frame that looks like the resting solid face, so handing back to it does not jump.
-  // Held at that frame, since the tap's write may land after it; the caller lets go once the face is solid.
   const fill = face.animate(
     [
       { backgroundColor: 'transparent', boxShadow: `inset 0 0 0 ${radius * 0.3}px ${color}` },
