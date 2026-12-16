@@ -137,6 +137,9 @@ function ToggleIcon({
   // On the tap, not when the face turns solid: waiting for the write puts a visible lag before the pop.
   const pop = () => {
     if (solid || !faceRef.current || !ringRef.current) return
+    // A second tap before the write lands would otherwise orphan the first hold, leaving the face solid for good.
+    held.current?.cancel()
+    held.current = null
     const fill = popFill(faceRef.current, ringRef.current, activity.color)
     if (!fill) return
     held.current = fill
