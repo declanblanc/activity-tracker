@@ -1,6 +1,7 @@
 import { Play, Plus, Square } from 'lucide-react'
 import {
   useCallback,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -14,6 +15,7 @@ import { GAP, SQUARE, weeksThatFit } from '../lib/heatStrip.ts'
 import { shiftKey } from '../lib/time.ts'
 import { DaySquare, HeatGrid } from './HeatGrid.tsx'
 import { captionInk } from './captionInk.ts'
+import { popFill } from './fillPop.ts'
 import { TimerReadout } from './TimerReading.tsx'
 import { WeekBars } from './WeekBars.tsx'
 
@@ -120,8 +122,35 @@ function ToggleIcon({
   onClick: () => void
 }) {
   const solid = filled || activity.archived
+  const faceRef = useRef<HTMLSpanElement>(null)
+  const ringRef = useRef<HTMLSpanElement>(null)
+  // The fill of a tap's pop, held solid until the write lands and the face is solid underneath.
+  const held = useRef<Animation | null>(null)
+
+  // A layout effect, so the hold lets go in the same frame the solid face first paints.
+  useLayoutEffect(() => {
+    if (!solid) return
+    held.current?.effect?.updateTiming({ fill: 'none' })
+    held.current = null
+  }, [solid])
+
+  // On the tap, not when the face turns solid: waiting for the write puts a visible lag before the pop.
+  const pop = () => {
+    if (solid || !faceRef.current || !ringRef.current) return
+    const fill = popFill(faceRef.current, ringRef.current, activity.color)
+    if (!fill) return
+    held.current = fill
+    // A write that never lands must not leave the face looking done.
+    setTimeout(() => {
+      if (held.current !== fill) return
+      fill.cancel()
+      held.current = null
+    }, 1000)
+  }
+
   const face = (
     <span
+      ref={faceRef}
       aria-hidden
       className={`flex ${compact ? 'size-9 text-base' : 'size-10 text-lg'} shrink-0 items-center justify-center rounded-full ${
         running ? 'activity-live' : ''
@@ -141,7 +170,10 @@ function ToggleIcon({
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => {
+        pop()
+        onClick()
+      }}
       aria-label={label}
       aria-pressed={pressed}
       className={`focus-ring relative grid size-11 shrink-0 place-items-center rounded-full transition-transform duration-100 active:scale-90 ${
@@ -149,6 +181,12 @@ function ToggleIcon({
       }`}
     >
       {face}
+      <span
+        ref={ringRef}
+        aria-hidden
+        className={`pointer-events-none absolute ${compact ? 'inset-1' : 'inset-0.5'} rounded-full border-3 opacity-0`}
+        style={{ borderColor: activity.color }}
+      />
       {badge && (
         <span
           aria-hidden
