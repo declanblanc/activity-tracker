@@ -21,14 +21,15 @@ public enum Format {
         return amount == 1 ? "1 day" : "\(amount) days"
     }
 
-    public static func cardStat(for activity: Activity, summary: Summary) -> String? {
+    public static func cardStat(for activity: Activity, summary: Summary, brief: Bool = false) -> String? {
         if let goal = activity.goal, goal.period != .day {
             let soFar = amount(summary.thisPeriod, measure: activity.measure, bare: true)
             let target = goal.target(
                 at: goal.period.span.index(of: summary.today), measure: activity.measure
             )
             let goalText = amount(Millis(target.rounded()), measure: activity.measure)
-            return "\(soFar) of \(goalText) this \(goal.period.rawValue)"
+            let progress = "\(soFar) of \(goalText)"
+            return brief ? progress : "\(progress) this \(goal.period.rawValue)"
         }
         return summary.streaks.current > 0 ? "\(summary.streaks.current)-day streak" : nil
     }

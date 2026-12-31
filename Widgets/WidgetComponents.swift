@@ -30,15 +30,24 @@ struct TodayButton: View {
 
 struct StatusText: View {
     let status: ActivityStatus
+    var brief = false
 
     var body: some View {
-        if let runningSince = status.runningSince {
-            Text(runningSince.date, style: .timer)
+        if status.runningSince != nil {
+            text
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
                 .fontWeight(.semibold)
         } else {
-            Text(caption).foregroundStyle(Theme.inkMuted)
+            text.foregroundStyle(Theme.inkMuted)
+        }
+    }
+
+    var text: Text {
+        if let runningSince = status.runningSince {
+            Text(runningSince.date, style: .timer)
+        } else {
+            Text(caption)
         }
     }
 
@@ -46,7 +55,7 @@ struct StatusText: View {
         if status.activity.display == .timer {
             return "\(Format.duration(status.summary.trackedToday)) today"
         }
-        return Format.cardStat(for: status.activity, summary: status.summary)
+        return Format.cardStat(for: status.activity, summary: status.summary, brief: brief)
             ?? (status.summary.isCheckedToday ? "Done today" : "Not done today")
     }
 }

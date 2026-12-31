@@ -17,7 +17,7 @@ struct ActivityWidget: Widget {
             ActivityWidgetView(entry: entry).trackerWidgetStyle()
         }
         .configurationDisplayName("Activity")
-        .description("One activity’s history, with a button to check it off or run its timer.")
+        .description("One activity’s progress. On the home screen, also check it off or run its timer.")
         .supportedFamilies([
             .systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline,
         ])
@@ -51,7 +51,7 @@ private struct ActivityWidgetView: View {
                 switch family {
                 case .accessoryCircular: CircularStatus(status: status)
                 case .accessoryRectangular: RectangularStatus(status: status)
-                case .accessoryInline: Text("\(status.activity.glyph) \(status.activity.name)")
+                case .accessoryInline: InlineStatus(status: status)
                 case .systemMedium: MediumStatus(status: status)
                 default: SmallStatus(status: status)
                 }
@@ -119,6 +119,14 @@ private struct CircularStatus: View {
             Text(status.activity.glyph)
         }
         .gaugeStyle(.accessoryCircularCapacity)
+    }
+}
+
+private struct InlineStatus: View {
+    let status: ActivityStatus
+
+    var body: some View {
+        Text("\(status.activity.glyph) \(StatusText(status: status, brief: true).text)")
     }
 }
 
