@@ -12,6 +12,7 @@ struct ReorderView: View {
                 ForEach(activities) { activity in
                     HStack(spacing: 12) {
                         ActivityFace(activity: activity, size: 32)
+                            .accessibilityHidden(true)
                         Text(activity.name)
                     }
                 }
