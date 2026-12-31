@@ -1,19 +1,10 @@
-import type { Activity, Completion, DateKey, Entry, Period } from '../data/types.ts'
+import type { Activity, Completion, DateKey, Entry } from '../data/types.ts'
 import { streaks } from './accounting/goals.ts'
 import { dayAmounts, periodAmounts, targetIn } from './days.ts'
-import { dayWindowsIn, trailingWindows, type TimeWindow } from './time.ts'
+import { dayWindowsIn, parseKey, periodWindow, periodWindowsIn, type TimeWindow } from './time.ts'
 
-/**
- * One read of a year of entries, one pass for every strip, streak and total. Ceiling: a streak
- * longer than a year reads as a year, and a timed "total" is a year's. Upgrade: a per-day rollup table keyed `[activityId+day]`.
- */
+/** How far back the grid and bars draw. Streaks and totals cover all of an activity's history. */
 export const HISTORY_WEEKS = 53
-
-const STREAK_PERIODS: Record<Period, number> = {
-  day: HISTORY_WEEKS * 7,
-  week: HISTORY_WEEKS,
-  month: 12,
-}
 
 export type ActivityStats = {
   gridAmounts: Map<DateKey, number>
@@ -33,14 +24,19 @@ export function summariseActivity(
   horizon: TimeWindow[],
   now: number,
 ): ActivityStats {
-  const days = horizon.flatMap((week) => dayWindowsIn(week))
+  const period = activity.targetPeriod ?? 'day'
+  const history = {
+    start: Math.min(horizon[0].start, firstRecord(activity.id, entries, completions)),
+    end: Math.max(horizon[horizon.length - 1].end, periodWindow(now, period).end),
+  }
+  const days = dayWindowsIn(history)
   const { amounts, checkOffs, tracked } = dayAmounts(activity, entries, completions, days, now)
 
-  const period = activity.targetPeriod ?? 'day'
-  const scored = periodAmounts(amounts, trailingWindows(now, period, STREAK_PERIODS[period]))
+  const periods = periodWindowsIn({ ...history, end: periodWindow(now, period).end }, period)
+  const scored = periodAmounts(amounts, periods)
   const { current, longest } = streaks(scored, (window) => targetIn(activity, window) ?? 1, now)
 
-  // `trailingWindows` ends with `periodWindow(now, period)`.
+  // `periods` ends with `periodWindow(now, period)`.
   const thisPeriod = scored[scored.length - 1].total
 
   // A count activity's amounts are all 1, so this is its day count.
@@ -55,4 +51,17 @@ export function summariseActivity(
     longest,
     total,
   }
+}
+
+function firstRecord(activityId: string, entries: Entry[], completions: Completion[]): number {
+  let first = Infinity
+  for (const entry of entries) {
+    if (entry.activityId === activityId) first = Math.min(first, entry.startedAt)
+  }
+  let firstDay: DateKey | undefined
+  for (const row of completions) {
+    if (row.activityId !== activityId || !row.done) continue
+    if (firstDay === undefined || row.day < firstDay) firstDay = row.day
+  }
+  return firstDay === undefined ? first : Math.min(first, parseKey(firstDay).getTime())
 }

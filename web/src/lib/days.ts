@@ -1,6 +1,6 @@
 import type { Activity, Completion, DateKey, Entry } from '../data/types.ts'
 import { targetAt, type ScoredPeriod } from './accounting/goals.ts'
-import { perActivityTotals } from './accounting/totals.ts'
+import { totalsByWindow } from './accounting/totals.ts'
 import { dateKey, daysIn, shiftKey, type TimeWindow } from './time.ts'
 
 type DayAmounts = {
@@ -14,7 +14,7 @@ type DayAmounts = {
 
 /**
  * Tracked time checks the day off, and a `done: false` row on a tracked day is inert.
- * Only `days` bounds the time side; completions are used whole.
+ * `days` are contiguous and oldest first. They bound only the time side; completions are used whole.
  */
 export function dayAmounts(
   activity: Activity,
@@ -45,13 +45,9 @@ function trackedByDay(
   now: number,
 ): Map<DateKey, number> {
   const own = entries.filter((entry) => entry.activityId === activityId)
-  return new Map(
-    days.map((day) => [
-      // The window's start: `end` is the next day's midnight.
-      dateKey(day.start),
-      perActivityTotals(own, day, now).get(activityId) ?? 0,
-    ]),
-  )
+  const totals = totalsByWindow(own, days, now)
+  // Keyed by the window's start: `end` is the next day's midnight.
+  return new Map(days.map((day, index) => [dateKey(day.start), totals[index]]))
 }
 
 function completionAmounts(

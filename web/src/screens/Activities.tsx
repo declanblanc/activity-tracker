@@ -48,12 +48,8 @@ export default function Activities() {
 
   const day = dayWindow(now)
   const horizon = trailingWindows(now, 'week', HISTORY_WEEKS)
-  const readStart = Math.min(
-    horizon[0].start,
-    day.start,
-    ...(openEntries ?? []).map((entry) => entry.startedAt),
-  )
-  const entries = useLiveQuery(() => getEntriesInRange(readStart), [readStart])
+  // All of it: streaks and totals reach back to an activity's first record.
+  const entries = useLiveQuery(() => getEntriesInRange(0), [])
 
   const [draft, setDraft] = useState<{ draft: Draft; id?: string } | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)

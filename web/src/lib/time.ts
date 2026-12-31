@@ -108,13 +108,16 @@ export function trailingWindows(at: number, period: Period, count: number): Time
   return windows
 }
 
-export function dayWindowsIn(range: TimeWindow): TimeWindow[] {
-  const days = [dayWindow(range.start)]
-  while (days[days.length - 1].end < range.end) {
-    days.push(dayWindow(days[days.length - 1].end))
+/** Every period the range touches, oldest first. */
+export function periodWindowsIn(range: TimeWindow, period: Period): TimeWindow[] {
+  const windows = [periodWindow(range.start, period)]
+  while (windows[windows.length - 1].end < range.end) {
+    windows.push(periodWindow(windows[windows.length - 1].end, period))
   }
-  return days
+  return windows
 }
+
+export const dayWindowsIn = (range: TimeWindow) => periodWindowsIn(range, 'day')
 
 export const daysIn = (window: TimeWindow) => differenceInCalendarDays(window.end, window.start)
 
