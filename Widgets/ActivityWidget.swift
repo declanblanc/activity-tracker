@@ -109,7 +109,10 @@ private struct CircularStatus: View {
 
     private var progress: Double {
         guard let goal = status.activity.goal else { return status.summary.isCheckedToday ? 1 : 0 }
-        return min(1, Double(status.summary.thisPeriod) / goal.amount)
+        let target = goal.target(
+            at: goal.period.span.index(of: status.summary.today), measure: status.activity.measure
+        )
+        return min(1, Double(status.summary.thisPeriod) / target)
     }
 
     var body: some View {
