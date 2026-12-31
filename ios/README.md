@@ -1,6 +1,6 @@
 # Activity Tracker for iOS
 
-Habits you check off and time you track, in one offline-first app, with home screen widgets. A native rewrite of the [Activity Tracker](https://github.com/declanblanc/activity-tracker) web app, and it syncs with it.
+Habits you check off and time you track, in one offline-first app, with home screen widgets. A native rewrite of the [web app](../web/README.md), and it syncs with it.
 
 ## Features
 
@@ -36,6 +36,8 @@ Run the tests without a simulator:
 ```bash
 swift test --package-path TrackerCore
 ```
+
+Commands here run from `ios/`.
 
 ## Moving from the web app
 

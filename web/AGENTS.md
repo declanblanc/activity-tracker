@@ -1,4 +1,4 @@
-# Activity Tracker
+# Activity Tracker for the web
 
 `typecheck`, `lint`, `test` and `build` must all pass before a commit.
 

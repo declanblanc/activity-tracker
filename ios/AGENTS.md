@@ -1,6 +1,6 @@
 # Activity Tracker for iOS
 
-`swift test --package-path TrackerCore` and a build of the `ActivityTracker` scheme must both pass before a commit.
+`swift test --package-path TrackerCore` and a build of the `ActivityTracker` scheme must both pass before a commit. Run them from `ios/`.
 
 - `TrackerCore` holds all rules and has no UI. Views never compute totals, streaks or goals; they read a `Summary` from `Ledger`.
 - Every write goes through `TrackerStore`. It stamps `updatedAt`, flags the change for upload and notifies the other process.

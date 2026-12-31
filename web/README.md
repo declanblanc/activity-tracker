@@ -1,14 +1,12 @@
-# Activity Tracker
+# Activity Tracker for the web
 
 Habits you check off and time you track, in one offline-first app.
-
-[![CI](https://github.com/declanblanc/activity-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/declanblanc/activity-tracker/actions/workflows/ci.yml)
 
 Some things you just **check off**: stretched today, took the pills, wrote something. One tap a day, and what you want to see is a wall of filled squares and a streak.
 
 Other things you want the **hours** for: deep work, sleep, a fast. You flip a timer on and off, possibly several at once, and what you want to see is where the day went.
 
-Activity Tracker does both on one screen. There is no account and no subscription: it is an installable PWA backed by a local database, so every screen works with no network.
+Activity Tracker does both on one screen. There is no account and no subscription: it is an installable PWA backed by a local database, so every screen works with no network. There is also a [native iOS app](../ios/README.md), and the two sync.
 
 ## Features
 
@@ -21,7 +19,7 @@ Activity Tracker does both on one screen. There is no account and no subscriptio
 
 ```bash
 git clone https://github.com/declanblanc/activity-tracker.git
-cd activity-tracker
+cd activity-tracker/web
 npm install
 npm run dev
 ```
