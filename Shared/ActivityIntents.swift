@@ -39,11 +39,13 @@ struct CheckOffIntent: AppIntent {
     static let title: LocalizedStringResource = "Check Off Activity"
     static let description = IntentDescription("Checks an activity off for today, or clears it.")
 
-    @Parameter(title: "Activity") var activity: ActivityEntity
-    @Parameter(title: "Done", default: true) var done: Bool
+    @Parameter(title: "Activity", requestValueDialog: "Which activity?") var activity: ActivityEntity
+    @Parameter(
+        title: "Done", default: true, displayName: Bool.IntentDisplayName(true: "done", false: "not done")
+    ) var done: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Set \(\.$activity) for today to \(\.$done)")
+        Summary("Mark \(\.$activity) as \(\.$done) for today")
     }
 
     init() {}
@@ -65,7 +67,7 @@ struct StartTimerIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Timer"
     static let description = IntentDescription("Starts tracking time on an activity.")
 
-    @Parameter(title: "Activity") var activity: ActivityEntity
+    @Parameter(title: "Activity", requestValueDialog: "Start which activity?") var activity: ActivityEntity
 
     static var parameterSummary: some ParameterSummary { Summary("Start \(\.$activity)") }
 
@@ -84,7 +86,7 @@ struct StopTimerIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop Timer"
     static let description = IntentDescription("Stops tracking time on an activity.")
 
-    @Parameter(title: "Activity") var activity: ActivityEntity
+    @Parameter(title: "Activity", requestValueDialog: "Stop which activity?") var activity: ActivityEntity
 
     static var parameterSummary: some ParameterSummary { Summary("Stop \(\.$activity)") }
 
