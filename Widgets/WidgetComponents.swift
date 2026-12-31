@@ -52,6 +52,8 @@ struct StatusText: View {
 }
 
 struct WeekDots: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     let status: ActivityStatus
     var side: CGFloat = 13
     var spacing: CGFloat = 4
@@ -61,8 +63,9 @@ struct WeekDots: View {
         HStack(spacing: spacing) {
             ForEach(-6..<1) { offset in
                 let day = status.summary.today.advanced(by: offset)
+                let credit = DayCredit(day, in: status.summary, metWeeks: metWeeks)
                 RoundedRectangle(cornerRadius: side / 4)
-                    .fill(DayCredit(day, in: status.summary, metWeeks: metWeeks).color(tint: status.activity.tint))
+                    .fill(credit.color(tint: status.activity.tint, isFullColor: renderingMode == .fullColor))
                     .overlay {
                         if offset == 0 {
                             RoundedRectangle(cornerRadius: side / 4)

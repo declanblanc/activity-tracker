@@ -1,5 +1,6 @@
 import SwiftUI
 import TrackerCore
+import WidgetKit
 
 enum HeatMetrics {
     static let square: CGFloat = 13
@@ -36,12 +37,22 @@ enum DayCredit {
         }
     }
 
-    func color(tint: Color) -> Color {
-        switch self {
+    func color(tint: Color, isFullColor: Bool = true) -> Color {
+        guard isFullColor else { return tint.opacity(flattenedOpacity) }
+        return switch self {
         case .done: tint
         case .weekMet: tint.opacity(0.6)
         case .missed: Theme.raised
         case .untracked: Theme.raised.opacity(0.55)
+        }
+    }
+
+    private var flattenedOpacity: Double {
+        switch self {
+        case .done: 1
+        case .weekMet: 0.6
+        case .missed: 0.2
+        case .untracked: 0.1
         }
     }
 
@@ -64,6 +75,8 @@ extension Summary {
 }
 
 struct HeatGrid: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     let activity: Activity
     let summary: Summary
 
@@ -81,13 +94,14 @@ struct HeatGrid: View {
                     let credit = DayCredit(day, in: summary, metWeeks: met)
                     let filled = credit == .done || credit == .weekMet
                     let strength = HeatMetrics.strength(column: column, of: weeks, filled: filled)
+                    let color = credit.color(tint: activity.tint, isFullColor: renderingMode == .fullColor)
                     let rect = CGRect(
                         x: CGFloat(column) * step, y: CGFloat(row) * (side + HeatMetrics.gap),
                         width: side, height: side
                     )
                     context.fill(
                         Path(roundedRect: rect, cornerRadius: 3),
-                        with: .color(credit.color(tint: activity.tint).opacity(strength))
+                        with: .color(color.opacity(strength))
                     )
                     if day == summary.today {
                         context.stroke(
@@ -103,6 +117,8 @@ struct HeatGrid: View {
 }
 
 struct WeekBars: View {
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     let activity: Activity
     let summary: Summary
 
@@ -120,7 +136,8 @@ struct WeekBars: View {
                     x: CGFloat(column) * step, y: size.height - height,
                     width: HeatMetrics.square, height: height
                 )
-                let color = total > 0 ? activity.tint : Theme.raised
+                let credit: DayCredit = total > 0 ? .done : .missed
+                let color = credit.color(tint: activity.tint, isFullColor: renderingMode == .fullColor)
                 context.fill(
                     Path(roundedRect: rect, cornerRadius: min(3, height / 2)),
                     with: .color(color.opacity(strength))

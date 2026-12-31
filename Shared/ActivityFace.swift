@@ -75,12 +75,20 @@ struct ActivityFace: View {
                 if let badge = action?.badge {
                     Image(systemName: badge)
                         .font(.system(size: size * 0.2, weight: .black))
-                        .foregroundStyle(isFullColor ? Theme.onActivity : Theme.ink)
+                        .foregroundStyle(Theme.onActivity)
+                        .blendMode(isFullColor ? .normal : .destinationOut)
                         .frame(width: size * 0.4, height: size * 0.4)
-                        .background(activity.tint.opacity(isFullColor ? 1 : 0.25), in: .circle)
-                        .background(Circle().fill(isFullColor ? backdrop : .clear).padding(-2))
+                        .background(activity.tint, in: .circle)
+                        .compositingGroup()
+                        .background {
+                            Circle()
+                                .fill(backdrop)
+                                .padding(-2)
+                                .blendMode(isFullColor ? .normal : .destinationOut)
+                        }
                         .offset(x: 1, y: 1)
                 }
             }
+            .compositingGroup()
     }
 }
