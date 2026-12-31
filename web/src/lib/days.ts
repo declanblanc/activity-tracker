@@ -1,7 +1,7 @@
 import type { Activity, Completion, DateKey, Entry } from '../data/types.ts'
-import type { ScoredPeriod } from './accounting/goals.ts'
+import { targetAt, type ScoredPeriod } from './accounting/goals.ts'
 import { perActivityTotals } from './accounting/totals.ts'
-import { dateKey, shiftKey, type TimeWindow } from './time.ts'
+import { dateKey, daysIn, shiftKey, type TimeWindow } from './time.ts'
 
 type DayAmounts = {
   /** What a goal scores: `checkOffs` for a count activity, `tracked` otherwise. */
@@ -69,6 +69,13 @@ function completionAmounts(
   }
 
   return amounts
+}
+
+/** The activity's target for one of its own periods. A day count is capped at the period's length, so 31 days can be met in June. */
+export function targetIn(activity: Activity, window: TimeWindow): number | null {
+  const target = targetAt(activity, activity.targetPeriod ?? 'day')
+  if (target === null || activity.measure !== 'count') return target
+  return Math.min(target, daysIn(window))
 }
 
 /** Every window must be covered by the `days` behind `amounts`, or uncovered days read as misses and break streaks. */

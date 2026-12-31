@@ -180,7 +180,7 @@ export default function Activities() {
     const startedAt = startedAtByActivity.get(activity.id)
     const shared = {
       activity,
-      stat: formatCardStat(activity, stats.thisPeriod, stats.streak),
+      stat: formatCardStat(activity, stats.thisPeriod, stats.streak, now),
       onOpen: () => setOpenId(activity.id),
     }
 

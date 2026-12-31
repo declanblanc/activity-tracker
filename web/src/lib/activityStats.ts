@@ -1,6 +1,6 @@
 import type { Activity, Completion, DateKey, Entry, Period } from '../data/types.ts'
-import { streaks, targetAt } from './accounting/goals.ts'
-import { dayAmounts, periodAmounts } from './days.ts'
+import { streaks } from './accounting/goals.ts'
+import { dayAmounts, periodAmounts, targetIn } from './days.ts'
 import { dayWindowsIn, trailingWindows, type TimeWindow } from './time.ts'
 
 /**
@@ -37,9 +37,8 @@ export function summariseActivity(
   const { amounts, checkOffs, tracked } = dayAmounts(activity, entries, completions, days, now)
 
   const period = activity.targetPeriod ?? 'day'
-  const target = targetAt(activity, period) ?? 1
   const scored = periodAmounts(amounts, trailingWindows(now, period, STREAK_PERIODS[period]))
-  const { current, longest } = streaks(scored, target, now)
+  const { current, longest } = streaks(scored, (window) => targetIn(activity, window) ?? 1, now)
 
   // `trailingWindows` ends with `periodWindow(now, period)`.
   const thisPeriod = scored[scored.length - 1].total

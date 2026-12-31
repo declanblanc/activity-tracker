@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { activity, local } from '../../testing.ts'
 import { HOUR, trailingWindows } from '../time.ts'
-import { streaks, targetAt, type ScoredPeriod } from './goals.ts'
+import { streaks as streaksBy, targetAt, type ScoredPeriod } from './goals.ts'
 
 describe('targetAt', () => {
   const weekly = activity({ targetAmount: 10 * HOUR, targetPeriod: 'week' })
@@ -26,6 +26,9 @@ describe('targetAt', () => {
     expect(targetAt(threeDaysAWeek, 'day')).toBeNull()
   })
 })
+
+const streaks = (periods: ScoredPeriod[], target: number, now: number) =>
+  streaksBy(periods, () => target, now)
 
 describe('streaks', () => {
   const now = local('2026-07-31T09:00:00-07:00')

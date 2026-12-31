@@ -3,6 +3,7 @@ import {
   addMonths,
   addWeeks,
   addYears,
+  differenceInCalendarDays,
   format,
   parse,
   startOfDay,
@@ -114,6 +115,8 @@ export function dayWindowsIn(range: TimeWindow): TimeWindow[] {
   }
   return days
 }
+
+export const daysIn = (window: TimeWindow) => differenceInCalendarDays(window.end, window.start)
 
 /** Local calendar parts, never `toISOString()`: UTC would fill in the wrong day in the evening. */
 export function dateKey(date: Date | number): DateKey {

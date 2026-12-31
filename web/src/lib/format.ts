@@ -1,6 +1,6 @@
 import type { Activity, Measure } from '../data/types.ts'
-import { targetAt } from './accounting/goals.ts'
-import { dayWindow, MINUTE, type Span, type TimeWindow } from './time.ts'
+import { targetIn } from './days.ts'
+import { dayWindow, MINUTE, periodWindow, type Span, type TimeWindow } from './time.ts'
 
 export function formatElapsed(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000))
@@ -30,9 +30,10 @@ export function formatCardStat(
   activity: Activity,
   thisPeriod: number,
   streak: number,
+  now: number,
 ): string | undefined {
   const period = activity.targetPeriod ?? 'day'
-  const target = period === 'day' ? null : targetAt(activity, period)
+  const target = period === 'day' ? null : targetIn(activity, periodWindow(now, period))
   if (target) {
     return `${formatAmount(activity.measure, thisPeriod, true)} of ${formatAmount(activity.measure, target)} this ${period}`
   }

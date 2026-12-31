@@ -19,21 +19,22 @@ export type ScoredPeriod = {
  */
 export function streaks(
   periods: ScoredPeriod[],
-  target: number,
+  targetIn: (window: TimeWindow) => number,
   now: number,
 ): { current: number; longest: number } {
   let current = 0
   let longest = 0
 
   for (const period of periods) {
+    const met = period.total >= targetIn(period.window)
     if (period.window.end > now) {
-      if (period.total >= target) {
+      if (met) {
         current += 1
         longest = Math.max(longest, current)
       }
       break
     }
-    current = period.total >= target ? current + 1 : 0
+    current = met ? current + 1 : 0
     longest = Math.max(longest, current)
   }
 

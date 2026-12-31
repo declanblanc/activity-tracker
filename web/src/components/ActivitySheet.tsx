@@ -2,8 +2,9 @@ import { ChevronLeft, ChevronRight, Play, Square, X } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type { Activity, DateKey } from '../data/types.ts'
 import { targetAt } from '../lib/accounting/goals.ts'
+import { targetIn } from '../lib/days.ts'
 import { formatAmount } from '../lib/format.ts'
-import { HOUR, MINUTE } from '../lib/time.ts'
+import { HOUR, MINUTE, periodWindow } from '../lib/time.ts'
 import { HeatGrid } from './HeatGrid.tsx'
 import { TimerReading } from './TimerReading.tsx'
 import TimeSpent from './TimeSpent.tsx'
@@ -102,7 +103,7 @@ export default function ActivitySheet({
         </IconButton>
       </div>
 
-      <GoalLine activity={activity} thisPeriod={thisPeriod} />
+      <GoalLine activity={activity} thisPeriod={thisPeriod} now={now} />
 
       {!activity.archived && (
         <div className="mt-4 flex items-center gap-2">
@@ -225,9 +226,10 @@ function HistoryGrid({
   )
 }
 
-function GoalLine({ activity, thisPeriod }: { activity: Activity; thisPeriod: number }) {
-  const target = activity.targetAmount
-  if (!target || !activity.targetPeriod) return null
+function GoalLine({ activity, thisPeriod, now }: { activity: Activity; thisPeriod: number; now: number }) {
+  if (!activity.targetPeriod) return null
+  const target = targetIn(activity, periodWindow(now, activity.targetPeriod))
+  if (!target) return null
 
   if (activity.measure === 'count' && activity.targetPeriod === 'day') {
     return <p className="mt-4 text-sm text-ink-muted">Goal: once a day.</p>
