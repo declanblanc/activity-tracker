@@ -1,11 +1,13 @@
 extension Database {
     private static let activityColumns = """
         id, name, details, color, icon, measure, display, goal_amount, goal_period,
-        archived, sort_order, created_at, updated_at, deleted_at
+        archived, sort_order, created_at, updated_at, deleted_at, unknown_fields
         """
     private static let entryColumns = """
-        id, activity_id, started_at, ended_at, note, created_at, updated_at, deleted_at
+        id, activity_id, started_at, ended_at, note, created_at, updated_at, deleted_at,
+        unknown_fields
         """
+    private static let completionColumns = "activity_id, day, done, updated_at, unknown_fields"
 
     func activities(where condition: String = "1", _ values: SQLValue...) throws -> [Activity] {
         try query(
@@ -29,7 +31,8 @@ extension Database {
                 sortOrder: Int(row.integer(10)),
                 createdAt: row.integer(11),
                 updatedAt: row.integer(12),
-                deletedAt: row.optionalInteger(13)
+                deletedAt: row.optionalInteger(13),
+                unknownFields: try row.unknownFields(14)
             )
         }
     }
@@ -47,20 +50,22 @@ extension Database {
                 note: row.optionalText(4),
                 createdAt: row.integer(5),
                 updatedAt: row.integer(6),
-                deletedAt: row.optionalInteger(7)
+                deletedAt: row.optionalInteger(7),
+                unknownFields: try row.unknownFields(8)
             )
         }
     }
 
     func completions(where condition: String = "1", _ values: SQLValue...) throws -> [Completion] {
         try query(
-            "SELECT activity_id, day, done, updated_at FROM completion WHERE \(condition)", values
+            "SELECT \(Self.completionColumns) FROM completion WHERE \(condition)", values
         ) { row in
             Completion(
                 activityID: row.text(0),
                 day: Day(ordinal: Int(row.integer(1))),
                 done: row.flag(2),
-                updatedAt: row.integer(3)
+                updatedAt: row.integer(3),
+                unknownFields: try row.unknownFields(4)
             )
         }
     }
@@ -69,7 +74,7 @@ extension Database {
         try run(
             """
             INSERT OR REPLACE INTO activity (\(Self.activityColumns))
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             .text(activity.id),
             .text(activity.name),
@@ -84,13 +89,14 @@ extension Database {
             .integer(Int64(activity.sortOrder)),
             .integer(activity.createdAt),
             .integer(activity.updatedAt),
-            .optional(activity.deletedAt)
+            .optional(activity.deletedAt),
+            .optional(activity.unknownFields.json())
         )
     }
 
     func put(_ entry: Entry) throws {
         try run(
-            "INSERT OR REPLACE INTO entry (\(Self.entryColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO entry (\(Self.entryColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             .text(entry.id),
             .text(entry.activityID),
             .integer(entry.startedAt),
@@ -98,20 +104,25 @@ extension Database {
             .optional(entry.note),
             .integer(entry.createdAt),
             .integer(entry.updatedAt),
-            .optional(entry.deletedAt)
+            .optional(entry.deletedAt),
+            .optional(entry.unknownFields.json())
         )
     }
 
     func put(_ completion: Completion) throws {
         try run(
-            """
-            INSERT OR REPLACE INTO completion (activity_id, day, done, updated_at)
-            VALUES (?, ?, ?, ?)
-            """,
+            "INSERT OR REPLACE INTO completion (\(Self.completionColumns)) VALUES (?, ?, ?, ?, ?)",
             .text(completion.activityID),
             .integer(Int64(completion.day.ordinal)),
             .flag(completion.done),
-            .integer(completion.updatedAt)
+            .integer(completion.updatedAt),
+            .optional(completion.unknownFields.json())
         )
+    }
+}
+
+extension Row {
+    fileprivate func unknownFields(_ column: Int32) throws -> UnknownFields {
+        try optionalText(column).map(UnknownFields.init(json:)) ?? [:]
     }
 }

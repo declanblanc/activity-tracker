@@ -49,18 +49,26 @@ enum Schema {
 
         INSERT INTO sync_state (id) VALUES (1);
         """,
+        // Forgetting the server version makes the next sync download again, which recovers fields
+        // that earlier versions dropped. Without it the server would answer 304.
+        """
+        ALTER TABLE activity ADD COLUMN unknown_fields TEXT;
+        ALTER TABLE entry ADD COLUMN unknown_fields TEXT;
+        ALTER TABLE completion ADD COLUMN unknown_fields TEXT;
+        UPDATE sync_state SET server_version = 0;
+        """,
     ]
 
-    static func migrate(_ database: Database) throws {
+    static func migrate(_ database: Database, to target: Int = migrations.count) throws {
         try database.transaction(immediate: true) {
             let version = try database.query("PRAGMA user_version") { Int($0.integer(0)) }.first ?? 0
             guard version <= migrations.count else {
                 throw TrackerError("This data was written by a newer version of the app.")
             }
-            for migration in migrations.dropFirst(version) {
+            for migration in migrations.prefix(target).dropFirst(version) {
                 try database.execute(migration)
             }
-            try database.execute("PRAGMA user_version = \(migrations.count)")
+            try database.execute("PRAGMA user_version = \(target)")
         }
     }
 }

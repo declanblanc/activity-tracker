@@ -11,3 +11,4 @@
 - Never write an entry that ends at or before its start, even a deleted one. The web app rejects the whole file.
 - The app and the widgets are separate processes sharing one SQLite file in the app group.
 - Destructive actions are labelled buttons, never gestures.
+- `unknownFields` holds synced fields this version does not understand. Carry it over whenever you rebuild an existing record. When the app learns one of those fields, the migration must move its stored value out of `unknown_fields`.

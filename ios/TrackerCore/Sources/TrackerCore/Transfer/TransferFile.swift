@@ -63,7 +63,8 @@ public enum TransferFile {
             sortOrder: Int(try record.millis("sortOrder", or: "has no sort order")),
             createdAt: try record.millis("createdAt", or: "has no createdAt"),
             updatedAt: try record.millis("updatedAt", or: "has no updatedAt"),
-            deletedAt: try record.optionalMillis("deletedAt", or: "has an unreadable deletedAt")
+            deletedAt: try record.optionalMillis("deletedAt", or: "has an unreadable deletedAt"),
+            unknownFields: record.unknownFields(besides: ExportedActivity.CodingKeys.self)
         )
     }
 
@@ -83,7 +84,8 @@ public enum TransferFile {
             note: try record.optionalText("note", or: "has an unreadable note"),
             createdAt: try record.millis("createdAt", or: "has no createdAt"),
             updatedAt: try record.millis("updatedAt", or: "has no updatedAt"),
-            deletedAt: deletedAt
+            deletedAt: deletedAt,
+            unknownFields: record.unknownFields(besides: ExportedEntry.CodingKeys.self)
         )
     }
 
@@ -94,7 +96,8 @@ public enum TransferFile {
             activityID: try record.requiredText("activityId", or: "has no activity"),
             day: day,
             done: try record.flag("done", or: "does not say whether it was done"),
-            updatedAt: try record.millis("updatedAt", or: "has no updatedAt")
+            updatedAt: try record.millis("updatedAt", or: "has no updatedAt"),
+            unknownFields: record.unknownFields(besides: ExportedCompletion.CodingKeys.self)
         )
     }
 }
@@ -110,7 +113,7 @@ private struct File: Encodable {
 private struct ExportedActivity: Encodable {
     let activity: Activity
 
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case id, name, description, color, icon, measure, targetAmount, targetPeriod
         case display, archived, sortOrder, createdAt, updatedAt, deletedAt
     }
@@ -131,13 +134,14 @@ private struct ExportedActivity: Encodable {
         try container.encode(activity.createdAt, forKey: .createdAt)
         try container.encode(activity.updatedAt, forKey: .updatedAt)
         try container.encode(activity.deletedAt, forKey: .deletedAt)
+        try encoder.encode(activity.unknownFields, besides: CodingKeys.self)
     }
 }
 
 private struct ExportedEntry: Encodable {
     let entry: Entry
 
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case id, activityId, startedAt, endedAt, note, createdAt, updatedAt, deletedAt
     }
 
@@ -151,22 +155,66 @@ private struct ExportedEntry: Encodable {
         try container.encode(entry.createdAt, forKey: .createdAt)
         try container.encode(entry.updatedAt, forKey: .updatedAt)
         try container.encode(entry.deletedAt, forKey: .deletedAt)
+        try encoder.encode(entry.unknownFields, besides: CodingKeys.self)
     }
 }
 
 private struct ExportedCompletion: Encodable {
-    let id: String
-    let activityId: String
-    let day: String
-    let done: Bool
-    let updatedAt: Millis
+    let completion: Completion
 
-    init(_ completion: Completion) {
-        id = completion.id
-        activityId = completion.activityID
-        day = completion.day.key
-        done = completion.done
-        updatedAt = completion.updatedAt
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case id, activityId, day, done, updatedAt
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(completion.id, forKey: .id)
+        try container.encode(completion.activityID, forKey: .activityId)
+        try container.encode(completion.day.key, forKey: .day)
+        try container.encode(completion.done, forKey: .done)
+        try container.encode(completion.updatedAt, forKey: .updatedAt)
+        try encoder.encode(completion.unknownFields, besides: CodingKeys.self)
+    }
+}
+
+private struct FieldName: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
+}
+
+extension Encoder {
+    /// Known keys win: a later version may understand a field that was stored as unknown.
+    fileprivate func encode<Key: CodingKey & CaseIterable>(
+        _ fields: UnknownFields, besides _: Key.Type
+    ) throws {
+        guard !fields.isEmpty else { return }
+        let known = Set(Key.allCases.map(\.stringValue))
+        var container = container(keyedBy: FieldName.self)
+        for (name, value) in fields where !known.contains(name) {
+            try container.encode(value, forKey: FieldName(stringValue: name))
+        }
+    }
+}
+
+extension JSONValue {
+    fileprivate init(_ parsed: Any) {
+        switch parsed {
+        case let number as NSNumber:
+            if number.isBoolean {
+                self = .flag(number.boolValue)
+            } else if let integer = Int64(exactly: number) {
+                self = .integer(integer)
+            } else {
+                self = .number(number.doubleValue)
+            }
+        case let text as String: self = .text(text)
+        case let list as [Any]: self = .list(list.map(JSONValue.init))
+        case let object as [String: Any]: self = .object(object.mapValues(JSONValue.init))
+        default: self = .null
+        }
     }
 }
 
@@ -210,6 +258,11 @@ private struct RecordReader {
     }
 
     func failure(_ reason: String) -> TrackerError { TrackerError("\(label) \(reason).") }
+
+    func unknownFields<Key: CodingKey & CaseIterable>(besides _: Key.Type) -> UnknownFields {
+        let known = Set(Key.allCases.map(\.stringValue))
+        return fields.filter { !known.contains($0.key) }.mapValues(JSONValue.init)
+    }
 
     func requiredText(_ key: String, or reason: String) throws -> String {
         guard let text = Field(fields[key]).text, !text.isEmpty else { throw failure(reason) }
