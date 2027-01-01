@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from './db.ts'
+import Dexie from 'dexie'
+import { db, deleteAllData } from './db.ts'
 import { getPref, setPref } from './prefs.ts'
 import { syncNow } from './sync.ts'
 import { exportJson } from './transfer.ts'
@@ -205,6 +206,46 @@ describe('syncNow', () => {
     expect(server.json).toContain('theirs')
     expect(server.json).toContain('mine')
     expect(await db.entries.count()).toBe(2)
+  })
+
+  it('does not erase the server when this device is erased during an upload', async () => {
+    await db.activities.add(activity({ name: 'Old' }))
+    let erasing: Promise<void> | undefined
+    const server = stubServer(null, () => {
+      erasing ??= deleteAllData()
+    })
+
+    await syncNow()
+    await erasing
+    await db.activities.add(activity({ id: 'activity-2', name: 'New', updatedAt: Date.now() }))
+    await syncNow()
+
+    expect(erasing).toBeDefined()
+    expect(server.json).toContain('Old')
+    expect(server.json).toContain('New')
+  })
+
+  it('does not erase the server when this device is erased during a merge', async () => {
+    const server = stubServer(await remoteBlob(() => db.activities.add(activity({ name: 'Old' }))))
+    let erasing: Promise<void> | undefined
+    // Queued behind the merge's own transaction, so the merged records are cleared right after they land.
+    const eraseOnce = () => {
+      erasing ??= Dexie.ignoreTransaction(() => deleteAllData())
+    }
+    db.activities.hook('creating', eraseOnce)
+
+    try {
+      await syncNow()
+      await erasing
+    } finally {
+      db.activities.hook('creating').unsubscribe(eraseOnce)
+    }
+    await db.activities.add(activity({ id: 'activity-2', name: 'New', updatedAt: Date.now() }))
+    await syncNow()
+
+    expect(erasing).toBeDefined()
+    expect(server.json).toContain('Old')
+    expect(server.json).toContain('New')
   })
 
   it('leaves the database and the watermark untouched when the token is refused', async () => {

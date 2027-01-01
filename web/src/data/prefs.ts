@@ -7,6 +7,8 @@ type Prefs = {
   lastSyncAt: number
   /** Server `updatedAt` of the blob this device last merged; 0 = none. Describes this device, so never synced. */
   mergedServerVersion: number
+  /** Times this device was erased, so a sync in flight can tell its server version no longer describes the database. */
+  erasures: number
   /** Newest local `updatedAt` the server holds; 0 = none. */
   uploadedLocalChange: number
 }
@@ -17,6 +19,7 @@ const DEFAULTS: Prefs = {
   syncToken: '',
   lastSyncAt: 0,
   mergedServerVersion: 0,
+  erasures: 0,
   uploadedLocalChange: 0,
 }
 

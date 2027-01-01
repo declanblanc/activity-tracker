@@ -1,5 +1,5 @@
 import Dexie, { liveQuery, type Table } from 'dexie'
-import { setPref } from './prefs.ts'
+import { getPref, setPref } from './prefs.ts'
 import {
   displayMode,
   type Activity,
@@ -67,6 +67,8 @@ export function onLocalChange(changed: () => void): () => void {
 export async function deleteAllData(): Promise<void> {
   // Otherwise the next sync reads this device's emptiness as agreement with the server (304) and the data does not come back.
   setPref('mergedServerVersion', 0)
+  // Stops a sync already in flight from putting a version back.
+  setPref('erasures', getPref('erasures') + 1)
 
   await db.transaction('rw', db.activities, db.entries, db.completions, async () => {
     await db.activities.clear()

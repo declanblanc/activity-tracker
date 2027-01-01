@@ -30,13 +30,17 @@ export async function syncNow(): Promise<SyncOutcome> {
   throw new Error('Another device wrote while this one was syncing. It will try again shortly.')
 }
 
-/** One pass, or `null` when the blob moved before the upload, so the merge must be rebuilt. */
+/** One pass, or `null` when the blob moved before the upload or this device was erased, so the merge must be rebuilt. */
 async function exchange(token: string): Promise<SyncOutcome | null> {
+  const erasures = getPref('erasures')
+  const erased = () => getPref('erasures') !== erasures
+
   const remote = await download(token, getPref('mergedServerVersion'))
 
   if (remote) {
     // `null` json is a first-ever sync.
     if (remote.json !== null) await importJson(remote.json)
+    if (erased()) return null
     setPref('mergedServerVersion', remote.version)
   }
 
@@ -45,7 +49,7 @@ async function exchange(token: string): Promise<SyncOutcome | null> {
   const local = await latestLocalChange()
   if (local > getPref('uploadedLocalChange')) {
     const version = await upload(token, await exportJson(), getPref('mergedServerVersion'))
-    if (version === null) return null
+    if (version === null || erased()) return null
     setPref('mergedServerVersion', version)
     setPref('uploadedLocalChange', local)
   }
