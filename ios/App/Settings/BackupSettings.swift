@@ -15,6 +15,9 @@ struct BackupSettings: View {
     @State private var importMode = ImportMode.merge
     @State private var isConfirmingReplace = false
     @State private var status: StatusMessage?
+    #if DEBUG
+    @State private var isConfirmingSample = false
+    #endif
 
     var body: some View {
         Section {
@@ -64,19 +67,39 @@ struct BackupSettings: View {
 
         #if DEBUG
         Section {
-            Button("Load sample data") {
-                do {
-                    let counts = try model.store.replaceAll(with: SampleData.records(now: .now))
-                    status = .success("Loaded \(counts.described).")
-                } catch {
-                    status = .failure(error)
-                }
-            }
+            Button("Load sample data", role: .destructive) { isConfirmingSample = true }
+                .disabled(model.sync.isEnabled)
         } footer: {
-            Text("Debug builds only. Replaces everything on this device.")
+            Text(
+                model.sync.isEnabled
+                    ? "Debug builds only. Turn off sync to load sample data."
+                    : "Debug builds only. Replaces everything on this device."
+            )
+        }
+        .confirmationDialog(
+            "Replace everything on this device with sample data?", isPresented: $isConfirmingSample,
+            titleVisibility: .visible
+        ) {
+            Button("Erase and load sample data", role: .destructive, action: loadSample)
+        } message: {
+            Text("This cannot be undone. If you turn sync on later, the sample data uploads too.")
         }
         #endif
     }
+
+    #if DEBUG
+    /// Erases rather than calling `replaceAll`, whose deletions would reach other devices once sync is turned on.
+    private func loadSample() {
+        guard !model.sync.isEnabled else { return }
+        do {
+            try model.store.deleteAllData()
+            let counts = try model.store.merge(SampleData.records(now: .now))
+            status = .success("Loaded \(counts.described).")
+        } catch {
+            status = .failure(error)
+        }
+    }
+    #endif
 
     private func prepareExport(type: UTType, _ build: () throws -> Data) {
         do {
