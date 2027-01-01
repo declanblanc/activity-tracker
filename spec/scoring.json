@@ -42,6 +42,22 @@
       ],
       "checkOffs": [],
       "expected": { "thisPeriod": 3600000, "streak": 14, "longest": 14, "total": 52200000 }
+    },
+    {
+      "name": "time before 2000 is not scored",
+      "now": "2026-07-31T09:00:00-07:00",
+      "activity": { "measure": "duration", "targetAmount": 3600000, "targetPeriod": "day" },
+      "entries": [["0026-01-02T09:00:00-08:00", "2000-01-02T01:00:00-08:00"]],
+      "checkOffs": [],
+      "expected": { "thisPeriod": 0, "streak": 0, "longest": 2, "total": 90000000 }
+    },
+    {
+      "name": "check-offs before 2000 are not scored",
+      "now": "2000-01-02T09:00:00-08:00",
+      "activity": { "measure": "count", "targetAmount": 1, "targetPeriod": "day" },
+      "entries": [],
+      "checkOffs": ["0026-01-02", "1999-12-31", "2000-01-01", "2000-01-02"],
+      "expected": { "thisPeriod": 1, "streak": 2, "longest": 2, "total": 2 }
     }
   ]
 }

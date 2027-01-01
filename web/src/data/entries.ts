@@ -1,3 +1,4 @@
+import { FIRST_SCORED_DAY, parseKey } from '../lib/time.ts'
 import { db } from './db.ts'
 import {
   NOT_DELETED,
@@ -172,6 +173,7 @@ export async function softDeleteEntry(id: string): Promise<void> {
 function invalid(input: EntryInput, existing?: Entry): string | null {
   if (!input.activityId) return 'Choose an activity.'
   if (!Number.isFinite(input.startedAt)) return 'Enter a start time.'
+  if (input.startedAt < parseKey(FIRST_SCORED_DAY).getTime()) return 'Check the year of the start time.'
 
   // `null` and the sentinel both mean open; neither may reopen a closed entry.
   if (input.endedAt === null || input.endedAt === OPEN_ENTRY_END) {

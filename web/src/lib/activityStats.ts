@@ -1,9 +1,16 @@
 import type { Activity, Completion, DateKey, Entry } from '../data/types.ts'
 import { streaks } from './accounting/goals.ts'
 import { dayAmounts, periodAmounts, targetIn } from './days.ts'
-import { dayWindowsIn, parseKey, periodWindow, periodWindowsIn, type TimeWindow } from './time.ts'
+import {
+  dayWindowsIn,
+  FIRST_SCORED_DAY,
+  parseKey,
+  periodWindow,
+  periodWindowsIn,
+  type TimeWindow,
+} from './time.ts'
 
-/** How far back the grid and bars draw. Streaks and totals cover all of an activity's history. */
+/** How far back the grid and bars draw. Streaks and totals reach back to `FIRST_SCORED_DAY`. */
 export const HISTORY_WEEKS = 53
 
 export type ActivityStats = {
@@ -26,7 +33,10 @@ export function summariseActivity(
 ): ActivityStats {
   const period = activity.targetPeriod ?? 'day'
   const history = {
-    start: Math.min(horizon[0].start, firstRecord(activity.id, entries, completions)),
+    start: Math.min(
+      horizon[0].start,
+      Math.max(parseKey(FIRST_SCORED_DAY).getTime(), firstRecord(activity.id, entries, completions)),
+    ),
     end: Math.max(horizon[horizon.length - 1].end, periodWindow(now, period).end),
   }
   const days = dayWindowsIn(history)

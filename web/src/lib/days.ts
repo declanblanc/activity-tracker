@@ -1,7 +1,7 @@
 import type { Activity, Completion, DateKey, Entry } from '../data/types.ts'
 import { targetAt, type ScoredPeriod } from './accounting/goals.ts'
 import { totalsByWindow } from './accounting/totals.ts'
-import { dateKey, daysIn, shiftKey, type TimeWindow } from './time.ts'
+import { dateKey, daysIn, FIRST_SCORED_DAY, shiftKey, type TimeWindow } from './time.ts'
 
 type DayAmounts = {
   /** What a goal scores: `checkOffs` for a count activity, `tracked` otherwise. */
@@ -14,7 +14,7 @@ type DayAmounts = {
 
 /**
  * Tracked time checks the day off, and a `done: false` row on a tracked day is inert.
- * `days` are contiguous and oldest first. They bound only the time side; completions are used whole.
+ * `days` are contiguous and oldest first. They bound only the time side; completions are used from `FIRST_SCORED_DAY` on.
  */
 export function dayAmounts(
   activity: Activity,
@@ -58,7 +58,7 @@ function completionAmounts(
   const amounts = new Map<DateKey, number>()
 
   for (const row of completions) {
-    if (row.activityId === activityId && row.done) amounts.set(row.day, 1)
+    if (row.activityId === activityId && row.done && row.day >= FIRST_SCORED_DAY) amounts.set(row.day, 1)
   }
   for (const [day, time] of tracked) {
     if (time > 0) amounts.set(day, 1)

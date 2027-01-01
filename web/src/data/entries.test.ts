@@ -295,6 +295,11 @@ describe('saveEntry', () => {
     )
   })
 
+  it('rejects a start with a mistyped year', async () => {
+    const startedAt = new Date('0026-01-15T09:00').getTime()
+    await expect(saveEntry({ ...input, startedAt })).rejects.toThrow('Check the year')
+  })
+
   it('rejects a half-typed time and a missing activity', async () => {
     await expect(saveEntry({ ...input, endedAt: NaN })).rejects.toThrow('Enter an end time.')
     await expect(saveEntry({ ...input, activityId: '' })).rejects.toThrow('Choose an activity.')

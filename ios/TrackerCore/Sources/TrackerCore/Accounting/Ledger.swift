@@ -24,6 +24,9 @@ public struct Summary: Equatable, Sendable {
 }
 
 public struct Ledger: Sendable {
+    /// Nothing earlier is scored, so a mistyped year cannot stretch an entry over centuries of days.
+    static let firstScoredDay = Day(year: 2000, month: 1, day: 1)
+
     public let time: LocalTime
     private let settled: [String: [Day: Millis]]
     private let live: [String: [Entry]]
@@ -34,7 +37,8 @@ public struct Ledger: Sendable {
         self.time = time
 
         var completions: [String: Set<Day>] = [:]
-        for completion in records.completions where completion.done {
+        for completion in records.completions
+        where completion.done && completion.day >= Self.firstScoredDay {
             completions[completion.activityID, default: []].insert(completion.day)
         }
         self.completions = completions
@@ -105,9 +109,9 @@ public struct Ledger: Sendable {
 
 extension LocalTime {
     func distribute(from start: Millis, to end: Millis, into tracked: inout [Day: Millis]) {
-        guard start < end else { return }
-        var cursor = start
-        var day = self.day(of: start)
+        var cursor = max(start, self.start(of: Ledger.firstScoredDay))
+        guard cursor < end else { return }
+        var day = self.day(of: cursor)
         while cursor < end {
             let next = min(end, self.start(of: day.advanced(by: 1)))
             if next > cursor { tracked[day, default: 0] += next - cursor }

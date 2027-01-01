@@ -8,4 +8,5 @@ To change a scoring rule, change or add a case here first, then make both suites
 - `now` and `entries` are ISO timestamps. Each entry is `[start, end]`, with `null` for a running timer.
 - `checkOffs` lists the days checked off.
 - `targetAmount`, `thisPeriod` and `total` are days for a `count` activity and milliseconds for a `duration` one.
+- Nothing before 2000-01-01 is scored, so a mistyped year cannot fill centuries of days.
 - `streak` and `longest` are in the goal's period.

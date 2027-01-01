@@ -126,6 +126,9 @@ export function dateKey(date: Date | number): DateKey {
   return format(date, 'yyyy-MM-dd')
 }
 
+/** Nothing earlier is scored, so a mistyped year cannot stretch an entry over centuries of days. */
+export const FIRST_SCORED_DAY: DateKey = '2000-01-01'
+
 export function todayKey(): DateKey {
   return dateKey(new Date())
 }

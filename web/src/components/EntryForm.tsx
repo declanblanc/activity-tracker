@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Button from './ui/Button.tsx'
 import { saveEntry, softDeleteEntry } from '../data/entries.ts'
 import type { Activity } from '../data/types.ts'
+import { FIRST_SCORED_DAY } from '../lib/time.ts'
 import { toInput, type Draft } from './entryDraft.ts'
 
 export default function EntryForm({
@@ -60,6 +61,7 @@ export default function EntryForm({
         <input
           type="datetime-local"
           value={draft.start}
+          min={`${FIRST_SCORED_DAY}T00:00`}
           onChange={(event) => set({ start: event.target.value })}
           className="rounded-lg bg-canvas px-3 py-2 text-base text-ink"
         />
