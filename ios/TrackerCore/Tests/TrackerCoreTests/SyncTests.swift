@@ -55,6 +55,15 @@ private final class FakeServer: Sendable {
         try TransferFile.decode(Data(try #require(state.withLock { $0.json }).utf8))
     }
 
+    /// Adds a field to every record, as a newer version of the web app would, without restamping them.
+    func addUnknownFields(_ fields: UnknownFields) throws {
+        var records = try records()
+        for index in records.activities.indices { records.activities[index].unknownFields = fields }
+        for index in records.entries.indices { records.entries[index].unknownFields = fields }
+        for index in records.completions.indices { records.completions[index].unknownFields = fields }
+        try put(records)
+    }
+
     var uploads: Int { state.withLock { $0.uploads } }
 }
 
@@ -146,6 +155,57 @@ private final class FakeServer: Sendable {
         try await engine.sync(with: account)
         #expect(Set(try server.records().activities.map(\.name)) == uploaded.union(["New"]))
         #expect(try store.allRecords() == server.records())
+    }
+
+    private let newer: UnknownFields = ["tags": .list([.text("a"), .null, .object(["n": .number(1.5)])]), "pinned": .flag(true)]
+
+    @Test func editsKeepFieldsThisVersionDoesNotKnow() async throws {
+        let done = Completion(activityID: "a", day: day("2026-07-30"), done: true, updatedAt: 0)
+        let logged = entry("2026-07-31T07:00:00-07:00", "2026-07-31T08:00:00-07:00")
+        try server.put(Records(activities: [activity()], entries: [logged], completions: [done]))
+        try server.addUnknownFields(newer)
+        try await engine.sync(with: account)
+
+        var renamed = draft("Renamed")
+        renamed.activityID = "a"
+        try store.saveActivity(renamed)
+        try store.saveEntry(
+            id: logged.id, activityID: "a", startedAt: logged.startedAt, endedAt: logged.endedAt, note: "edited"
+        )
+        try store.setCompletion(activityID: "a", day: done.day, done: false)
+        try await engine.sync(with: account)
+
+        let uploaded = try server.records()
+        #expect(uploaded.activities.map(\.name) == ["Renamed"])
+        #expect(uploaded.entries.map(\.note) == ["edited"])
+        #expect(uploaded.completions.map(\.done) == [false])
+        #expect(uploaded.activities.map(\.unknownFields) == [newer])
+        #expect(uploaded.entries.map(\.unknownFields) == [newer])
+        #expect(uploaded.completions.map(\.unknownFields) == [newer])
+    }
+
+    @Test func updatingTheAppRecoversFieldsAnEarlierVersionDropped() async throws {
+        try server.put(Records(activities: [activity()]))
+        try server.addUnknownFields(newer)
+        let version = server.state.withLock { $0.version }
+
+        // A device on the first schema that has already merged this version of the server's copy.
+        let path = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).sqlite").path
+        let old = try Database(path: path)
+        try Schema.migrate(old, to: 1)
+        let created = activity().createdAt
+        try old.execute("""
+            INSERT INTO activity VALUES
+            ('a', 'Work', NULL, '#fff', NULL, 'count', 'habit', NULL, NULL, 0, 0, \(created), \(created), NULL);
+            UPDATE sync_state SET server = 'https://sync.example.com', server_version = \(version);
+            """)
+
+        let updated = try TrackerStore(path: path, clock: { [clock] in clock.now })
+        #expect(try updated.allRecords().activities == [activity()])
+        try updated.setCompletion(activityID: "a", day: day("2026-07-30"), done: true)
+        try await SyncEngine(store: updated) { [server] in try server.respond(to: $0) }.sync(with: account)
+        #expect(server.uploads == 1)
+        #expect(try server.records().activities.map(\.unknownFields) == [newer])
     }
 
     @Test func aRefusedTokenLeavesTheDataAlone() async throws {

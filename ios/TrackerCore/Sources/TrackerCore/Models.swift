@@ -51,6 +51,7 @@ public struct Activity: Identifiable, Hashable, Sendable {
     public var createdAt: Millis
     public var updatedAt: Millis
     public var deletedAt: Millis?
+    public var unknownFields: UnknownFields
 
     public init(
         id: String = UUID().uuidString.lowercased(),
@@ -65,7 +66,8 @@ public struct Activity: Identifiable, Hashable, Sendable {
         sortOrder: Int = 0,
         createdAt: Millis,
         updatedAt: Millis,
-        deletedAt: Millis? = nil
+        deletedAt: Millis? = nil,
+        unknownFields: UnknownFields = [:]
     ) {
         self.id = id
         self.name = name
@@ -80,6 +82,7 @@ public struct Activity: Identifiable, Hashable, Sendable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
+        self.unknownFields = unknownFields
     }
 
     public var isLive: Bool { deletedAt == nil }
@@ -94,6 +97,7 @@ public struct Entry: Identifiable, Hashable, Sendable {
     public var createdAt: Millis
     public var updatedAt: Millis
     public var deletedAt: Millis?
+    public var unknownFields: UnknownFields
 
     public init(
         id: String = UUID().uuidString.lowercased(),
@@ -103,7 +107,8 @@ public struct Entry: Identifiable, Hashable, Sendable {
         note: String? = nil,
         createdAt: Millis,
         updatedAt: Millis,
-        deletedAt: Millis? = nil
+        deletedAt: Millis? = nil,
+        unknownFields: UnknownFields = [:]
     ) {
         self.id = id
         self.activityID = activityID
@@ -113,6 +118,7 @@ public struct Entry: Identifiable, Hashable, Sendable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
+        self.unknownFields = unknownFields
     }
 
     public var isOpen: Bool { endedAt == nil }
@@ -124,12 +130,16 @@ public struct Completion: Identifiable, Hashable, Sendable {
     public var day: Day
     public var done: Bool
     public var updatedAt: Millis
+    public var unknownFields: UnknownFields
 
-    public init(activityID: String, day: Day, done: Bool, updatedAt: Millis) {
+    public init(
+        activityID: String, day: Day, done: Bool, updatedAt: Millis, unknownFields: UnknownFields = [:]
+    ) {
         self.activityID = activityID
         self.day = day
         self.done = done
         self.updatedAt = updatedAt
+        self.unknownFields = unknownFields
     }
 
     public var id: String { "\(activityID):\(day.key)" }

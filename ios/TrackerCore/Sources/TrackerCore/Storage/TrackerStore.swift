@@ -182,7 +182,8 @@ extension TrackerStore {
                     activityID: activityID,
                     day: day,
                     done: done,
-                    updatedAt: now.stamp(after: previous?.updatedAt)
+                    updatedAt: now.stamp(after: previous?.updatedAt),
+                    unknownFields: previous?.unknownFields ?? [:]
                 )
             )
         }
@@ -246,7 +247,8 @@ extension TrackerStore {
                 endedAt: endedAt,
                 note: note.trimmed,
                 createdAt: existing?.createdAt ?? now,
-                updatedAt: now.stamp(after: existing?.updatedAt)
+                updatedAt: now.stamp(after: existing?.updatedAt),
+                unknownFields: existing?.unknownFields ?? [:]
             )
             try database.put(entry)
             return try database.mergeOverlaps(with: entry, now: now)

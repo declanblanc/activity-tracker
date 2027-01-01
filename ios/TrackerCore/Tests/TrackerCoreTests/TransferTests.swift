@@ -24,6 +24,18 @@ import Testing
         for key in ["description", "icon", "targetAmount", "targetPeriod"] { #expect(activity[key] == nil) }
     }
 
+    @Test func keepsTheTypesOfUnknownFields() throws {
+        let records = try decode("""
+            {"formatVersion":1,"activities":[],"entries":[],"completions":[{"id":"a:2026-07-01","activityId":"a",
+            "day":"2026-07-01","done":true,"updatedAt":1,"yes":true,"one":1,"half":0.5,"none":null,"in":{"b":[false]}}]}
+            """)
+        let completion = try #require((try object(records)["completions"] as? [[String: Any]])?.first)
+        let known: Set = ["id", "activityId", "day", "done", "updatedAt"]
+        let unknown = completion.filter { !known.contains($0.key) }
+        let json = try JSONSerialization.data(withJSONObject: unknown, options: .sortedKeys)
+        #expect(String(decoding: json, as: UTF8.self) == #"{"half":0.5,"in":{"b":[false]},"none":null,"one":1,"yes":true}"#)
+    }
+
     @Test func readsAWebExportThatPredatesDisplayModesAndCheckOffs() throws {
         let records = try decode("""
             {"formatVersion":1,"exportedAt":1,"entries":[],"activities":[{"id":"x","name":"Work",
