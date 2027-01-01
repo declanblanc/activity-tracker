@@ -130,6 +130,24 @@ private final class FakeServer: Sendable {
         #expect(try store.snapshot().records.activities.count == 1)
     }
 
+    @Test(arguments: [false, true])
+    func erasingDuringAnUploadDoesNotEraseTheServer(hasSyncedBefore: Bool) async throws {
+        try store.saveActivity(draft("Work"))
+        if hasSyncedBefore {
+            try await engine.sync(with: account)
+            try store.saveActivity(draft("Read"))
+        }
+        server.state.withLock { [store] in $0.beforeNextUpload = { try store.deleteAllData() } }
+        try await engine.sync(with: account)
+        let uploaded = Set(try server.records().activities.map(\.name))
+        #expect(try store.allRecords() == Records())
+
+        try store.saveActivity(draft("New"))
+        try await engine.sync(with: account)
+        #expect(Set(try server.records().activities.map(\.name)) == uploaded.union(["New"]))
+        #expect(try store.allRecords() == server.records())
+    }
+
     @Test func aRefusedTokenLeavesTheDataAlone() async throws {
         try store.saveActivity(draft("Work"))
         let before = try store.allRecords()

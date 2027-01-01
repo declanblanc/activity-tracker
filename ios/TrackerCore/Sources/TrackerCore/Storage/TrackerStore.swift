@@ -264,7 +264,8 @@ extension TrackerStore {
     public func deleteAllData() throws {
         try write(needsUpload: false) { database, _ in
             try database.clear()
-            try database.run("UPDATE sync_state SET needs_upload = 0, server_version = 0")
+            // Clearing `server` makes the next sync start over, even if an upload in flight records its version after this.
+            try database.run("UPDATE sync_state SET needs_upload = 0, server_version = 0, server = NULL")
         }
     }
 }
