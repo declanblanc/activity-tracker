@@ -8,24 +8,44 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  web:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - run: npm run build
 
+  ios:
+    # The project requires Xcode 26.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test --package-path ios/TrackerCore
+      - run: >-
+          xcodebuild build -quiet
+          -project ios/ActivityTracker.xcodeproj
+          -scheme ActivityTracker
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+
   deploy:
-    needs: checks
+    needs: web
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     # Queued, not cancelled: killing a half-finished upload is worse than waiting.
     concurrency:
       group: deploy
@@ -36,10 +56,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run build
       - uses: cloudflare/wrangler-action@v3
         with:
+          workingDirectory: web
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           preCommands: npx wrangler d1 migrations apply activity-tracker --remote
